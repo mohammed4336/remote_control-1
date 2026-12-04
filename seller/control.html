@@ -1241,7 +1241,7 @@ async function startWebRTCStream(){
       sdp_type:rtcPeer.localDescription.type,
       monitor:selectedMonitorIndex,
       fps:Number($('fpsLevel').value)||30,
-      width:({low:960,medium:1120,high:1440})[$('qualityLevel').value]||960,
+      width:({low:640,medium:960,high:1440})[$('qualityLevel').value]||640,
       ice_servers:pendingIceConfig
     });
     webrtcAnswerTimer=setTimeout(()=>{
