@@ -810,7 +810,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       <button class="btn" id="loginBtn">دخول</button>
       <button class="btn ghost" id="passkeyLoginBtn" type="button">🫆 الدخول بالبصمة أو مفتاح المرور</button>
       <button class="btn ghost" id="goSignupBtn">إنشاء حساب جديد</button>
-      <a class="btn ghost" href="https://github.com/mohammed4336/remote_control-1/releases/latest/download/agent.exe" style="display:block;text-decoration:none;text-align:center">⬇ تحميل Agent للويندوز — v1.2.11</a>
+      <a class="btn ghost" href="/download/agent.exe" style="display:block;text-decoration:none;text-align:center">⬇ تحميل Agent للويندوز</a>
     </div>
 
     <div class="step" id="stepSignup">
@@ -1068,10 +1068,11 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       </section>
       <section class="settings-page" data-settings-page="agent">
         <h3>الوكيل Agent</h3>
-        <div class="settings-info-row"><span>إصدار الوكيل</span><b>يعرض داخل تطبيق الكمبيوتر</b></div>
-        <a class="settings-action settings-link" href="https://github.com/mohammed4336/remote_control-1/releases/latest" target="_blank" rel="noopener">التحقق من آخر إصدار وتنزيله</a>
-        <a class="settings-action settings-link" href="https://github.com/mohammed4336/remote_control-1/actions" target="_blank" rel="noopener">سجل بناء الإصدارات</a>
-        <div class="settings-note">التحديث التلقائي وسجل الأخطاء وخيارات بدء التشغيل تعتمد على نسخة الوكيل المثبتة على الكمبيوتر.</div>
+        <div class="settings-info-row"><span>آخر إصدار متاح</span><b id="agentLatestVersion">جارٍ التحقق…</b></div>
+        <div class="settings-info-row"><span>حالة التحديث</span><b id="agentUpdateState">لم يتم الفحص بعد</b></div>
+        <button type="button" class="settings-action settings-link" id="agentCheckUpdateBtn">⟳ التحقق من وجود تحديث</button>
+        <a class="settings-action settings-link" id="agentDownloadBtn" href="/download/agent.exe">⬇ تنزيل أحدث إصدار للويندوز</a>
+        <div class="settings-note" id="agentUpdateNote">يتم التحقق من الإصدار في الخلفية. إذا لم يتوفر تحديث، لن يتم تنزيل أي ملف. لا تحتاج إلى مغادرة الموقع.</div>
       </section>
       <section class="settings-page" data-settings-page="diagnostics">
         <h3>تشخيص الاتصال والأداء</h3>
@@ -2095,6 +2096,29 @@ $('settingsVolume').addEventListener('input',e=>{
 $('settingsAudioToggle').addEventListener('click',async()=>{if(audioEnabled){stopAudio();}else{await startAudio();} $('settingsAudioToggle').textContent=audioEnabled?'إيقاف صوت الكمبيوتر':'تشغيل صوت الكمبيوتر';});
 $('settingsPasskeyBtn').addEventListener('click',()=>{closeSettings();if($('passkeySetupBtn'))$('passkeySetupBtn').click();else showToast('ميزة مفتاح المرور غير متاحة في هذه الصفحة');});
 $('settingsRefreshDiagnostics').addEventListener('click',()=>{updateSettingsDiagnostics();if(authed)send({type:'pc_status'});});
+
+async function checkAgentRelease(){
+  const version=$('agentLatestVersion'),state=$('agentUpdateState'),note=$('agentUpdateNote'),button=$('agentCheckUpdateBtn');
+  if(!version||!state)return;
+  button.disabled=true;button.textContent='جارٍ التحقق…';state.textContent='جارٍ الفحص';
+  try{
+    const response=await fetch('/api/agent/release',{cache:'no-store',headers:{'Accept':'application/json'}});
+    const data=await response.json();
+    if(!response.ok||!data.ok)throw new Error(data.error||'تعذر جلب معلومات الإصدار');
+    version.textContent=data.version||'غير معروف';
+    state.textContent=data.available?'يتوفر إصدار للتنزيل':'أحدث إصدار متاح';
+    note.textContent=data.published_at?'تاريخ النشر: '+new Date(data.published_at).toLocaleString('ar-SA')+' — التنزيل يتم من خلال الموقع.':'تم التحقق من آخر إصدار بنجاح.';
+    $('agentDownloadBtn').style.display='flex';
+  }catch(error){
+    state.textContent='تعذر التحقق';
+    note.textContent='تعذر الاتصال بخدمة التحديث. حاول مرة أخرى بعد قليل.';
+  }finally{
+    button.disabled=false;button.textContent='⟳ إعادة التحقق';
+  }
+}
+$('agentCheckUpdateBtn').addEventListener('click',checkAgentRelease);
+document.querySelector('[data-settings-tab="agent"]').addEventListener('click',checkAgentRelease);
+
 setInterval(()=>{if($('settingsOverlay').classList.contains('show'))updateSettingsDiagnostics();},1000);
 
 // أدوات إضافية: جودة البث، اللقطة، الحافظة، وتسجيل البث.
