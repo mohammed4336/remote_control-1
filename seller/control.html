@@ -95,10 +95,12 @@ body{
   backdrop-filter:blur(18px);
   -webkit-backdrop-filter:blur(18px);
 }
-/* عند 0% يظهر لون اللوحة الافتراضي كما هو، وتزداد الشفافية تدريجيًا حتى 100% */
+/* 0% يحافظ على لون وتصميم الموقع الأصلي، وتزداد الشفافية تدريجيًا حتى 100% */
 .glass{
-  background:color-mix(in srgb,var(--panel) calc((100 - var(--glass-level,0))*1%),transparent) !important;
-  border-color:color-mix(in srgb,var(--panel-b) calc((100 - var(--glass-level,0))*1%),transparent) !important;
+  background:var(--panel) !important;
+  border-color:var(--panel-b) !important;
+  background:color-mix(in srgb,var(--panel) var(--glass-opacity-percent,100%),transparent) !important;
+  border-color:color-mix(in srgb,var(--panel-b) var(--glass-opacity-percent,100%),transparent) !important;
   backdrop-filter:none !important;
   -webkit-backdrop-filter:none !important;
 }
@@ -1577,6 +1579,7 @@ let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   document.documentElement.style.setProperty('--glass-level',glass);
+  document.documentElement.style.setProperty('--glass-opacity-percent',(100-glass)+'%');
   document.documentElement.style.setProperty('--glass-blur','0px');
 }
 function applyAppearance(prefs){
