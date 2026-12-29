@@ -761,9 +761,8 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
 <body>
 
-<!-- شاشة الاتصال -->
-<div id="connectScreen">
-  <div class="appearance-menu" id="appearanceMenu">
+<button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="فتح الإعدادات" style="position:fixed;top:max(14px,env(safe-area-inset-top));inset-inline-end:14px;z-index:120;width:44px;height:44px;border-radius:14px;font-size:20px;background:var(--bg2);box-shadow:0 6px 22px rgba(0,0,0,.2)">⚙️</button>
+  <div class="appearance-menu" style="display:none" id="appearanceMenu">
     <button type="button" id="appearanceToggle" class="appearance-toggle" aria-expanded="false" aria-controls="appearanceSettings"><span aria-hidden="true">⚙</span><span>إعدادات المظهر</span></button>
     <section class="appearance-panel" id="appearanceSettings" aria-label="إعدادات المظهر" hidden>
       <h2 class="appearance-heading"><span aria-hidden="true">🎨</span> تخصيص المظهر</h2>
@@ -783,6 +782,10 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       <p id="appearanceSaveState" class="appearance-save-state" aria-live="polite"></p>
     </section>
   </div>
+
+<!-- شاشة الاتصال -->
+<div id="connectScreen">
+
   <div class="logo-ring"><div class="logo-dot"></div></div>
   <button class="btn ghost" id="installBtn" style="display:none;">📲 ثبّت التطبيق على جوالك</button>
 
@@ -903,7 +906,6 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       <option value="">جاري تحميل الشاشات</option>
     </select>
 
-    <button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="الإعدادات">⚙️</button>
     <button class="icon-btn fullscreen-btn" id="fullscreenBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
     <button class="icon-btn" id="disconnectBtn" title="قطع الاتصال">⏻</button>
   </div>
