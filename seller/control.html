@@ -1437,6 +1437,36 @@ textarea::placeholder,
   border-color:rgba(139,127,255,.18) !important;
 }
 
+
+/* Transparency slider: apply the selected opacity to surfaces that previously had fixed backgrounds. */
+.settings-dialog.glass,
+.appearance-panel,
+.sheet,
+.power-item,
+.dock,
+.statusbar,
+.monitor-select,
+.kb-input,
+.appearance-toggle,
+.btn.ghost,
+.icon-btn {
+  background-color: color-mix(in srgb, var(--bg2) var(--glass-opacity-percent, 74%), transparent) !important;
+  transition: background-color .2s ease, border-color .2s ease !important;
+}
+:root[data-theme="light"] .settings-dialog.glass,
+:root[data-theme="light"] .appearance-panel,
+:root[data-theme="light"] .sheet,
+:root[data-theme="light"] .power-item,
+:root[data-theme="light"] .dock,
+:root[data-theme="light"] .statusbar,
+:root[data-theme="light"] .monitor-select,
+:root[data-theme="light"] .kb-input,
+:root[data-theme="light"] .appearance-toggle,
+:root[data-theme="light"] .btn.ghost,
+:root[data-theme="light"] .icon-btn {
+  background-color: color-mix(in srgb, #fff var(--glass-opacity-percent, 74%), transparent) !important;
+}
+
 </style>
 </head>
 
