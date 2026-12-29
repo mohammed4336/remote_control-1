@@ -109,7 +109,27 @@ def _enable_low_latency_h264():
                 if self.codec is None:
                     raise RuntimeError(f"No usable H.264 encoder: {last_error}")
 
+            encode_started = time.perf_counter()
             encoded = b"".join(bytes(packet) for packet in self.codec.encode(frame))
+            encode_elapsed = time.perf_counter() - encode_started
+            if not hasattr(self, "_remote_encode_window_start"):
+                self._remote_encode_window_start = encode_started
+                self._remote_encode_window_frames = 0
+                self._remote_encode_window_ms = 0.0
+            self._remote_encode_window_frames += 1
+            self._remote_encode_window_ms += encode_elapsed * 1000
+            window_elapsed = encode_started - self._remote_encode_window_start
+            if window_elapsed >= 5.0:
+                measured = self._remote_encode_window_frames / max(0.001, window_elapsed)
+                average_ms = self._remote_encode_window_ms / max(1, self._remote_encode_window_frames)
+                log.info(
+                    "Encoder performance: %s %.1f FPS, average encode %.1f ms",
+                    getattr(self, "_remote_encoder_name", "unknown"),
+                    measured, average_ms,
+                )
+                self._remote_encode_window_start = encode_started
+                self._remote_encode_window_frames = 0
+                self._remote_encode_window_ms = 0.0
             if encoded:
                 yield from self._split_bitstream(encoded)
 
