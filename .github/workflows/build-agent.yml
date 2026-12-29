@@ -64,6 +64,28 @@ jobs:
             if ($status -ne 404) { throw }
           }
           if ($exists) { throw "Release tag $tag already exists. Choose a new version." }
+      - name: Verify low-latency H.264 60 FPS encoder
+        shell: pwsh
+        run: |
+          @'
+          from fractions import Fraction
+          import av
+          codec = av.CodecContext.create("libx264", "w")
+          codec.width = 640
+          codec.height = 360
+          codec.pix_fmt = "yuv420p"
+          codec.bit_rate = 2000000
+          codec.framerate = Fraction(60, 1)
+          codec.time_base = Fraction(1, 60)
+          codec.options = {"preset": "ultrafast", "tune": "zerolatency", "profile": "baseline", "x264-params": "bframes=0:rc-lookahead=0:sync-lookahead=0"}
+          for index in range(3):
+              frame = av.VideoFrame(640, 360, "yuv420p")
+              frame.pts = index
+              frame.time_base = Fraction(1, 60)
+              codec.encode(frame)
+          codec.encode(None)
+          print("LOW-LATENCY H.264 ENCODER OK")
+          '@ | python -
       - name: Build EXE
         shell: pwsh
         run: |
