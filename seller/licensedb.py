@@ -331,6 +331,7 @@ def set_preferences(code, preferences):
     clean = {
         "theme": preferences.get("theme") if preferences.get("theme") in ("dark", "light", "system") else "system",
         "accent": preferences.get("accent") if isinstance(preferences.get("accent"), str) and re.fullmatch(r"#[0-9a-fA-F]{6}", preferences.get("accent")) else "#57f0c9",
+        "glass": max(0, min(100, int(preferences.get("glass", 50)))) if str(preferences.get("glass", 50)).lstrip("-").isdigit() else 50,
     }
     with db() as c:
         cur = c.execute(
