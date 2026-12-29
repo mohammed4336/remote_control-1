@@ -1672,9 +1672,14 @@ function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   const root=document.documentElement;
   /* 0 = سطح واضح وثابت، 100 = زجاج أكثر شفافية؛ لا يصل أبدًا للاختفاء */
+  const darkAlpha=94-glass*.22;
+  const lightAlpha=91-glass*.20;
   root.style.setProperty('--glass-strength',glass);
-  root.style.setProperty('--glass-alpha-dark',(94-glass*.22)+'%');
-  root.style.setProperty('--glass-alpha-light',(91-glass*.20)+'%');
+  root.style.setProperty('--glass-alpha-dark',darkAlpha+'%');
+  root.style.setProperty('--glass-alpha-light',lightAlpha+'%');
+  /* متغير قديم ما زال مستخدمًا في قاعدة CSS أعلى أولوية؛ نزامنه حتى يتحرك السلايدر فعليًا */
+  root.style.setProperty('--glass-opacity-percent',(root.dataset.theme==='light'?lightAlpha:darkAlpha)+'%');
+  root.style.setProperty('--glass-level',glass);
   root.style.setProperty('--glass-blur',(8+glass*.16)+'px');
   root.style.setProperty('--glass-progress',glass+'%');
 }
