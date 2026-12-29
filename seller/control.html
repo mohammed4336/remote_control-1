@@ -1074,6 +1074,29 @@ textarea::placeholder,
   border-color:var(--input-border);
   color:var(--text);
 }
+
+/* إصلاح أولوية تنسيق حقول الإدخال فوق تأثير الزجاج العام */
+.field.glass{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--teal) 10%,color-mix(in srgb,var(--panel) var(--glass-opacity-percent,94%),transparent)),
+    color-mix(in srgb,var(--violet) 8%,color-mix(in srgb,var(--panel) var(--glass-opacity-percent,94%),transparent))) !important;
+  border:1px solid color-mix(in srgb,var(--teal) 28%,var(--panel-b)) !important;
+  color:var(--text) !important;
+  box-shadow:0 7px 22px rgba(0,0,0,.07),inset 0 1px 0 rgba(255,255,255,.07) !important;
+  backdrop-filter:blur(var(--glass-blur,16px)) saturate(1.4) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(1.4) !important;
+}
+:root[data-theme="light"] .field.glass{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--teal) 9%,color-mix(in srgb,var(--panel) var(--glass-opacity-percent,91%),transparent)),
+    color-mix(in srgb,var(--violet) 7%,color-mix(in srgb,var(--panel) var(--glass-opacity-percent,91%),transparent))) !important;
+  border-color:rgba(38,55,82,.15) !important;
+  box-shadow:0 7px 22px rgba(35,52,78,.06),inset 0 1px 0 rgba(255,255,255,.48) !important;
+}
+.field.glass input{
+  background:transparent !important;
+  color:var(--text) !important;
+}
 </style>
 </head>
 
