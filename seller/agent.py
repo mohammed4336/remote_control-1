@@ -15,6 +15,7 @@ import os
 import sys
 import subprocess
 import threading
+import time
 import webbrowser
 import uuid
 from ctypes import wintypes
@@ -34,7 +35,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.27"  # Wait for server pairing response before showing QR status [release]
+APP_VERSION = "1.2.28"  # Restore time import and automatic unlinked startup QR [release]
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -1184,7 +1185,8 @@ async def run(
                                         REASONS.get(reason, reason)
                                     )
 
-                                    wait = 30
+                                    wait = 120 if reason in ("too_many_attempts", "rate_limited") else 30
+                                    print(f"[PAIR] Retry paused for {wait} seconds after server rejection.", flush=True)
                                     break
 
                                 code = str(msg.get("code", ""))
@@ -1236,7 +1238,8 @@ async def run(
                                     REASONS.get(reason, reason)
                                 )
 
-                                wait = 30
+                                wait = 120 if reason in ("too_many_attempts", "rate_limited") else 30
+                                print(f"[PAIR] Retry paused for {wait} seconds after server rejection.", flush=True)
                                 break
 
                             # PAIRING COMPLETED
