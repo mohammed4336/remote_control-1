@@ -1097,6 +1097,84 @@ textarea::placeholder,
   background:transparent !important;
   color:var(--text) !important;
 }
+
+/* FINAL GLASS + TYPOGRAPHY OVERRIDE: consistent fields in every screen */
+:root[data-theme]{
+  --glass-blur:calc(10px + var(--glass-strength,50)*.22px);
+  --field-surface:color-mix(in srgb,var(--bg2) var(--glass-opacity-percent,74%),transparent);
+}
+:root[data-theme="light"]{
+  --field-surface:color-mix(in srgb,#fff var(--glass-opacity-percent,73%),transparent);
+}
+.field,
+.field.glass,
+.kb-input,
+.appearance-option select,
+.appearance-option input[type="color"],
+.monitor-select,
+#settingsOverlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+#settingsOverlay textarea,
+#settingsOverlay select{
+  background:var(--field-surface) !important;
+  color:var(--text) !important;
+  border:1px solid color-mix(in srgb,var(--teal) 24%,var(--panel-b)) !important;
+  border-radius:15px;
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.55) !important;
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.55) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 7px 22px rgba(0,0,0,.07) !important;
+}
+:root[data-theme="light"] .field,
+:root[data-theme="light"] .field.glass,
+:root[data-theme="light"] .kb-input,
+:root[data-theme="light"] .appearance-option select,
+:root[data-theme="light"] .monitor-select,
+:root[data-theme="light"] #settingsOverlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+:root[data-theme="light"] #settingsOverlay textarea,
+:root[data-theme="light"] #settingsOverlay select{
+  border-color:rgba(38,55,82,.18) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 7px 22px rgba(35,52,78,.06) !important;
+}
+.field label,
+.appearance-option,
+#settingsOverlay label{
+  color:var(--text) !important;
+  font-family:'Tajawal',sans-serif !important;
+  font-weight:700;
+  line-height:1.65;
+}
+.field input,
+.field.glass input,
+.kb-input,
+#settingsOverlay input,
+#settingsOverlay textarea,
+#settingsOverlay select{
+  font-family:'Tajawal',sans-serif !important;
+  color:var(--text) !important;
+  font-size:14px;
+  line-height:1.6;
+}
+.field input,
+.field.glass input{
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+}
+.field input::placeholder,
+.kb-input::placeholder,
+#settingsOverlay input::placeholder,
+#settingsOverlay textarea::placeholder{
+  color:var(--muted) !important;
+  opacity:.9 !important;
+}
+.field:focus-within,
+.kb-input:focus,
+#settingsOverlay input:focus,
+#settingsOverlay textarea:focus,
+#settingsOverlay select:focus{
+  border-color:color-mix(in srgb,var(--teal) 62%,var(--panel-b)) !important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 16%,transparent),inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+
 </style>
 </head>
 
@@ -1854,8 +1932,8 @@ function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   const root=document.documentElement;
   /* 0 = سطح واضح وثابت، 100 = زجاج أكثر شفافية؛ لا يصل أبدًا للاختفاء */
-  const darkAlpha=94-glass*.22;
-  const lightAlpha=91-glass*.20;
+  const darkAlpha=94-glass*.40;
+  const lightAlpha=92-glass*.38;
   root.style.setProperty('--glass-strength',glass);
   root.style.setProperty('--glass-alpha-dark',darkAlpha+'%');
   root.style.setProperty('--glass-alpha-light',lightAlpha+'%');
