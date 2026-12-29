@@ -1372,6 +1372,71 @@ textarea::placeholder,
     color-mix(in srgb,var(--violet) 8%,transparent)) !important;
 }
 
+
+/* FINAL FIX: make the settings window visibly transparent over the page */
+#settingsOverlay.settings-overlay{
+  background:rgba(2,5,10,.18) !important;
+  -webkit-backdrop-filter:blur(3px) !important;
+  backdrop-filter:blur(3px) !important;
+}
+#settingsOverlay .settings-dialog,
+#settingsOverlay .settings-header,
+#settingsOverlay .settings-content,
+#settingsOverlay .settings-tabs,
+#settingsOverlay .settings-page,
+#settingsOverlay .settings-footer{
+  background:rgba(12,18,28,.16) !important;
+  background-color:rgba(12,18,28,.16) !important;
+  -webkit-backdrop-filter:blur(26px) saturate(1.8) !important;
+  backdrop-filter:blur(26px) saturate(1.8) !important;
+}
+#settingsOverlay .settings-tab,
+#settingsOverlay .settings-switch,
+#settingsOverlay .settings-info-row,
+#settingsOverlay .settings-metric,
+#settingsOverlay .settings-note,
+#settingsOverlay .settings-action,
+#settingsOverlay .settings-field select,
+#settingsOverlay .settings-field input:not([type="range"]),
+#settingsOverlay .settings-field textarea,
+#settingsOverlay button.icon-btn{
+  background:linear-gradient(125deg,rgba(87,240,201,.035),rgba(139,127,255,.025)) !important;
+  background-color:rgba(255,255,255,.025) !important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.8) !important;
+  backdrop-filter:blur(22px) saturate(1.8) !important;
+  border-color:rgba(87,240,201,.20) !important;
+}
+#settingsOverlay .settings-tab.active,
+#settingsOverlay .settings-action:active{
+  background:linear-gradient(125deg,rgba(87,240,201,.13),rgba(139,127,255,.10)) !important;
+}
+:root[data-theme="light"] #settingsOverlay.settings-overlay{
+  background:rgba(20,30,45,.08) !important;
+}
+:root[data-theme="light"] #settingsOverlay .settings-dialog,
+:root[data-theme="light"] #settingsOverlay .settings-header,
+:root[data-theme="light"] #settingsOverlay .settings-content,
+:root[data-theme="light"] #settingsOverlay .settings-tabs,
+:root[data-theme="light"] #settingsOverlay .settings-page,
+:root[data-theme="light"] #settingsOverlay .settings-footer{
+  background:rgba(255,255,255,.20) !important;
+  background-color:rgba(255,255,255,.20) !important;
+}
+:root[data-theme="light"] #settingsOverlay .settings-tab,
+:root[data-theme="light"] #settingsOverlay .settings-switch,
+:root[data-theme="light"] #settingsOverlay .settings-info-row,
+:root[data-theme="light"] #settingsOverlay .settings-metric,
+:root[data-theme="light"] #settingsOverlay .settings-note,
+:root[data-theme="light"] #settingsOverlay .settings-action,
+:root[data-theme="light"] #settingsOverlay .settings-field select,
+:root[data-theme="light"] #settingsOverlay .settings-field input:not([type="range"]),
+:root[data-theme="light"] #settingsOverlay .settings-field textarea,
+:root[data-theme="light"] #settingsOverlay button.icon-btn{
+  background:linear-gradient(125deg,rgba(87,240,201,.035),rgba(139,127,255,.025)) !important;
+  background-color:rgba(255,255,255,.025) !important;
+  border-color:rgba(139,127,255,.18) !important;
+}
+
 </style>
 </head>
 
