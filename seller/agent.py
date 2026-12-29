@@ -33,9 +33,9 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.19"  # Capture and mix every available Windows playback endpoint
+APP_VERSION = "1.2.20"  # Initialize Windows COM on audio worker threads
+# v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
 # v1.2.19: automatically capture and mix audio from all available Windows output devices.
-# v1.2.18: robust loopback audio device selection.
 # v1.2.17 DXcam NumPy processor fix.
 
 
@@ -621,10 +621,44 @@ async def frame_sender(ws):
 # AUTOMATIC AUDIO DEVICE DETECTION
 # =========================================================
 
-def get_loopback_devices():
+def _run_with_windows_com(function, *args, **kwargs):
     """
-    يفتح loopback لكل مخارج الصوت المتاحة في Windows بدل الاعتماد على
-    جهاز افتراضي واحد؛ حتى يلتقط التطبيقات التي تم توجيهها إلى مخارج مختلفة.
+    SoundCard/WASAPI calls COM internally. asyncio worker threads are not
+    guaranteed to have COM initialized, so initialize it on the calling
+    worker thread for the complete lifetime of each audio operation.
+    """
+    initialized_here = False
+    ole32 = ctypes.windll.ole32
+
+    ole32.CoInitialize.argtypes = [ctypes.c_void_p]
+    ole32.CoInitialize.restype = ctypes.c_long
+    ole32.CoUninitialize.argtypes = []
+    ole32.CoUninitialize.restype = None
+
+    hr = ole32.CoInitialize(None)
+    unsigned_hr = hr & 0xFFFFFFFF
+
+    # S_OK and S_FALSE both require a matching CoUninitialize.
+    if unsigned_hr in (0x00000000, 0x00000001):
+        initialized_here = True
+    # RPC_E_CHANGED_MODE means this thread already has COM initialized
+    # in a different apartment; COM is usable, but must not be uninitialized here.
+    elif unsigned_hr != 0x80010106:
+        raise OSError(
+            "Windows COM initialization failed: 0x%08X" % unsigned_hr
+        )
+
+    try:
+        return function(*args, **kwargs)
+    finally:
+        if initialized_here:
+            ole32.CoUninitialize()
+
+
+def _enumerate_loopback_devices():
+    """
+    Enumerate every Windows playback endpoint and open its loopback input.
+    This function must run inside a COM-initialized worker thread.
     """
     errors = []
     speakers = []
@@ -682,6 +716,18 @@ def get_loopback_devices():
     return devices
 
 
+def get_loopback_devices():
+    return _run_with_windows_com(_enumerate_loopback_devices)
+
+
+def _record_loopback(microphone, sample_rate, frame_samples):
+    return _run_with_windows_com(
+        microphone.record,
+        samplerate=sample_rate,
+        numframes=frame_samples
+    )
+
+
 # =========================================================
 # AUDIO STREAM
 # =========================================================
@@ -728,9 +774,10 @@ async def audio_sender(ws):
 
             results = await asyncio.gather(*[
                 asyncio.to_thread(
-                    microphone.record,
-                    samplerate=sample_rate,
-                    numframes=frame_samples
+                    _record_loopback,
+                    microphone,
+                    sample_rate,
+                    frame_samples
                 )
                 for microphone, _ in devices
             ], return_exceptions=True)
