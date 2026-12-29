@@ -1348,6 +1348,11 @@ if (pairParam) {
 
 const $ = id=>document.getElementById(id);
 
+if(acc && sessionStorage.getItem(LS_KEY)) $('keepSignedIn').checked = false;
+$('keepSignedIn').addEventListener('change',()=>{
+  if(acc) saveAcc(acc);
+});
+
 function setErr(text){errMsg.textContent=text||'';}
 
 function setInfo(text){
