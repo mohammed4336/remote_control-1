@@ -45,25 +45,6 @@ jobs:
           $match = [regex]::Match($agent, 'APP_VERSION\s*=\s*["'']([^"'']+)["'']')
           if (-not $match.Success) { throw "APP_VERSION was not found in seller/agent.py" }
           if ($match.Groups[1].Value -ne $env:RELEASE_VERSION) { throw "Workflow version $env:RELEASE_VERSION does not match APP_VERSION $($match.Groups[1].Value)" }
-      - name: Ensure release tag does not already exist
-        if: ${{ github.event_name != 'pull_request' }}
-        shell: pwsh
-        env:
-          RELEASE_VERSION: ${{ env.RELEASE_VERSION }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $tag = "v$env:RELEASE_VERSION"
-          $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/git/ref/tags/$tag"
-          $exists = $false
-          try {
-            Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; "X-GitHub-Api-Version" = "2022-11-28" } | Out-Null
-            $exists = $true
-          } catch {
-            $status = 0
-            if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
-            if ($status -ne 404) { throw }
-          }
-          if ($exists) { throw "Release tag $tag already exists. Choose a new version." }
       - name: Verify low-latency H.264 60 FPS encoder
         shell: pwsh
         run: |
@@ -129,6 +110,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: Remote Control Agent v${{ env.RELEASE_VERSION }}
           generate_release_notes: true
+          overwrite_files: true
           files: |
             dist/agent.exe
             dist/wake-bridge.exe
