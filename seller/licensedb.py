@@ -6,6 +6,7 @@ import atexit
 import contextlib
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -202,7 +203,7 @@ def init_db():
             )"""
         )
         have = {r["name"] for r in c.execute("PRAGMA table_info(licenses)")}
-        for col in ("username", "pw_salt", "pw_hash", "agent_ip", "agent_name", "agent_token_hash", "wake_bridge_token_hash"):
+        for col in ("username", "pw_salt", "pw_hash", "agent_ip", "agent_name", "agent_token_hash", "wake_bridge_token_hash", "preferences_json"):
             if col not in have:
                 c.execute(f"ALTER TABLE licenses ADD COLUMN {col} TEXT")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_license_username ON licenses(username)")
@@ -310,6 +311,33 @@ def get_license(code):
     with db() as c:
         row = c.execute("SELECT * FROM licenses WHERE code=?", (code,)).fetchone()
     return dict(row) if row else None
+
+
+
+def get_preferences(code):
+    with db() as c:
+        row = c.execute("SELECT preferences_json FROM licenses WHERE code=?", (code,)).fetchone()
+    if not row:
+        return {}
+    try:
+        value = json.loads(row["preferences_json"] or "{}")
+        return value if isinstance(value, dict) else {}
+    except Exception:
+        return {}
+
+
+def set_preferences(code, preferences):
+    import json
+    clean = {
+        "theme": preferences.get("theme") if preferences.get("theme") in ("dark", "light", "system") else "system",
+        "accent": preferences.get("accent") if isinstance(preferences.get("accent"), str) and re.fullmatch(r"#[0-9a-fA-F]{6}", preferences.get("accent")) else "#57f0c9",
+    }
+    with db() as c:
+        cur = c.execute(
+            "UPDATE licenses SET preferences_json=? WHERE code=?",
+            (json.dumps(clean, separators=(",", ":")), code),
+        )
+        return cur.rowcount > 0, clean
 
 
 def list_licenses():
