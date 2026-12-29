@@ -34,7 +34,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.23"  # Capture and mix all SteelSeries Sonar playback endpoints
+APP_VERSION = "1.2.24"  # Single Windows default-output loopback for clean audio
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -92,8 +92,8 @@ DEFAULT_RELAY = "https://remote-control-by-akira.onrender.com"
 
 streaming = {"on": False}
 audio_streaming = {"on": False}
-# Dedicated workers capture Sonar endpoints concurrently while keeping WASAPI recorders alive.
-_AUDIO_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=8, thread_name_prefix="AudioCapture")
+# One dedicated worker keeps a single WASAPI loopback recorder alive; no multi-output mixing.
+_AUDIO_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="AudioCapture")
 _AUDIO_THREAD_STATE = threading.local()
 selected_monitor = {"index": 0}
 stream_settings = {"width": 1920, "quality": 85, "fps": 60}
@@ -663,76 +663,35 @@ def _run_with_windows_com(function, *args, **kwargs):
 
 def _enumerate_loopback_devices():
     """
-    Enumerate every Windows playback endpoint and open its loopback input.
-    This function must run inside a COM-initialized worker thread.
+    Capture only the current Windows default playback endpoint.
+    Every app routed through the default output is captured, regardless of
+    which app or audio-device manufacturer produced the sound.
     """
     errors = []
-    speakers = []
-
     try:
-        speakers = list(sc.all_speakers())
+        speaker = sc.default_speaker()
     except Exception as exc:
-        errors.append("enumerate speakers: " + str(exc))
-
-    try:
-        default_speaker = sc.default_speaker()
-    except Exception as exc:
-        default_speaker = None
+        speaker = None
         errors.append("default speaker: " + str(exc))
 
-    # Sonar splits application audio into separate virtual playback endpoints.
-    # Capture every SteelSeries playback endpoint (Gaming, Chat, Media, Aux, etc.)
-    # so audio routed to any Sonar mixer is included in the phone stream.
-    steelseries = [
-        speaker for speaker in speakers
-        if "steelseries" in str(getattr(speaker, "name", "")).casefold()
-        and not any(token in str(speaker.name).casefold()
-                    for token in ("microphone", "mic input", "recording"))
-    ]
-
-    # Keep the Windows default endpoint as an extra source only when it is not
-    # already one of the SteelSeries endpoints.
-    candidates = list(steelseries)
-    if default_speaker is not None:
-        default_name = str(getattr(default_speaker, "name", "")).casefold()
-        if not any(str(getattr(item, "name", "")).casefold() == default_name
-                   for item in candidates):
-            candidates.append(default_speaker)
-    if not candidates:
-        candidates = list(speakers)
-
-    devices = []
-    seen = set()
-
-    for speaker in candidates:
-        if speaker is None:
-            continue
-
-        name = str(getattr(speaker, "name", "")).strip()
-        key = name.casefold()
-        if not name or key in seen:
-            continue
-        seen.add(key)
-
-        try:
-            loopback = sc.get_microphone(
-                id=name,
-                include_loopback=True
-            )
-            devices.append((loopback, name))
-            print("[AUDIO] Loopback selected:", name, flush=True)
-        except Exception as exc:
-            errors.append(name + ": " + str(exc))
-            print("[AUDIO] Loopback unavailable:", name, str(exc)[:160], flush=True)
-
-    if not devices:
-        detail = "; ".join(errors[-5:])
+    if speaker is None:
         raise RuntimeError(
-            "No usable Windows playback loopback device found"
-            + (": " + detail if detail else "")
+            "Windows default playback device is unavailable"
+            + (": " + "; ".join(errors) if errors else "")
         )
 
-    return devices
+    name = str(getattr(speaker, "name", "")).strip()
+    if not name:
+        raise RuntimeError("Windows default playback device has no name")
+
+    try:
+        loopback = sc.get_microphone(id=name, include_loopback=True)
+    except Exception as exc:
+        raise RuntimeError("Default output loopback unavailable for "
+                           + name + ": " + str(exc))
+
+    print("[AUDIO] Default Windows output selected:", name, flush=True)
+    return [(loopback, name)]
 
 
 def get_loopback_devices():
@@ -784,13 +743,12 @@ def _record_loopback(microphone, sample_rate, frame_samples):
 
 async def audio_sender(ws):
     devices = []
-    last_device_check = 0
     sample_rate = 48000
-    frame_samples = 1920  # 40 ms frames at 48 kHz
+    frame_samples = 1920  # 40 ms at 48 kHz
     last_error = None
 
-    print("[AUDIO] Automatic SteelSeries Sonar multi-output detection started", flush=True)
-    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms frames; concurrent persistent capture", flush=True)
+    print("[AUDIO] Single Windows default-output capture started", flush=True)
+    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms; persistent WASAPI recorder", flush=True)
 
     while not ws.closed:
         if not audio_streaming["on"]:
@@ -800,84 +758,41 @@ async def audio_sender(ws):
             continue
 
         try:
-            now = asyncio.get_running_loop().time()
-
-            # Enumerate only when no endpoint is available. Re-enumerating every few
-            # seconds blocks this sender and creates audible gaps in an active stream.
+            # Discover once when streaming starts or after a capture failure.
+            # Do not enumerate devices or combine multiple endpoints per frame.
             if not devices:
-                last_device_check = now
-                discovered = await asyncio.to_thread(get_loopback_devices)
-                old_names = [name.casefold() for _, name in devices]
-                new_names = [name.casefold() for _, name in discovered]
-
-                if not devices or old_names != new_names:
-                    devices = discovered
-                    names = [name for _, name in devices]
-                    print("[AUDIO] Capturing outputs:", " | ".join(names), flush=True)
-                    await ws.send_json({
-                        "type": "audio_status",
-                        "status": "ready",
-                        "device": " + ".join(names)[:180]
-                    })
-
-            if not devices:
-                await asyncio.sleep(0.5)
-                continue
+                devices = await asyncio.to_thread(get_loopback_devices)
+                if not devices:
+                    raise RuntimeError("No Windows default playback loopback device")
+                await ws.send_json({
+                    "type": "audio_status",
+                    "status": "ready",
+                    "device": devices[0][1][:180]
+                })
 
             loop = asyncio.get_running_loop()
-            results = await asyncio.gather(*[
-                loop.run_in_executor(
-                    _AUDIO_EXECUTOR,
-                    _record_loopback,
-                    microphone,
-                    sample_rate,
-                    frame_samples
-                )
-                for microphone, _ in devices
-            ], return_exceptions=True)
+            microphone, name = devices[0]
+            result = await loop.run_in_executor(
+                _AUDIO_EXECUTOR,
+                _record_loopback,
+                microphone,
+                sample_rate,
+                frame_samples
+            )
 
-            chunks = []
-            working_devices = []
-            failed_names = []
-
-            for (microphone, name), result in zip(devices, results):
-                if isinstance(result, BaseException):
-                    failed_names.append(name)
-                    print("[AUDIO] Output capture failed:", name, str(result)[:180], flush=True)
-                    continue
-
-                if result is None or len(result) == 0:
-                    continue
-
-                audio = np.asarray(result, dtype=np.float32)
-                mono = audio.mean(axis=1) if audio.ndim > 1 else audio
-                if mono.size:
-                    chunks.append(mono)
-                    working_devices.append((microphone, name))
-
-            if failed_names:
-                # Keep healthy endpoints; a failed Sonar channel is retried by
-                # rediscovery only when every endpoint has failed.
-                devices = working_devices
-                if not devices:
-                    raise RuntimeError("تعذر التقاط الصوت من مخارج SteelSeries Sonar")
-
-            if not chunks:
-                if not devices:
-                    raise RuntimeError("تعذر التقاط الصوت من جميع مخارج Windows المتاحة")
-                await asyncio.sleep(0.02)
+            if result is None or len(result) == 0:
+                await asyncio.sleep(0.005)
                 continue
 
-            # اجمع الصوت من كل المخارج النشطة، مع تحديد القمم لمنع التشويش.
-            common_length = min(len(chunk) for chunk in chunks)
-            mixed = np.sum(
-                np.stack([chunk[:common_length] for chunk in chunks], axis=0),
-                axis=0,
-                dtype=np.float32
-            )
-            mixed = np.tanh(mixed * 0.9)
-            pcm = np.clip(mixed * 32767, -32768, 32767).astype("<i2")
+            audio = np.asarray(result, dtype=np.float32)
+            mono = audio.mean(axis=1) if audio.ndim > 1 else audio
+            if mono.size == 0:
+                await asyncio.sleep(0.005)
+                continue
 
+            # No mixing or summing across endpoints: preserve the original
+            # default-output waveform and avoid duplicate/overlapping audio.
+            pcm = np.clip(mono * 32767, -32768, 32767).astype("<i2")
             await ws.send_json({
                 "type": "audio_frame",
                 "data": base64.b64encode(pcm.tobytes()).decode("ascii"),
@@ -892,9 +807,7 @@ async def audio_sender(ws):
         except Exception as exc:
             error_text = str(exc)[:180]
             print("[AUDIO] Capture error:", error_text, flush=True)
-
             devices = []
-            last_device_check = 0
 
             if error_text != last_error:
                 try:
@@ -907,7 +820,7 @@ async def audio_sender(ws):
                     pass
                 last_error = error_text
 
-            await asyncio.sleep(1)
+            await asyncio.sleep(0.5)
 
 
 # =========================================================
