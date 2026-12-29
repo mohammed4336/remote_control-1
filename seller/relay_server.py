@@ -1450,6 +1450,26 @@ async def on_ice_config(ws, ip, msg):
     return await safe_send(ws, {"type": "ice_config", "iceServers": servers})
 
 
+
+async def on_preferences_get(ws, ip, msg):
+    info = session_of(ws, "authed")
+    if not info:
+        return await fail(ws, "preferences_result", "not_logged_in")
+    prefs = ldb.get_preferences(info[0])
+    await reply(ws, "preferences_result", ok=True, preferences=prefs)
+
+
+async def on_preferences_set(ws, ip, msg):
+    info = session_of(ws, "authed")
+    if not info:
+        return await fail(ws, "preferences_saved", "not_logged_in")
+    prefs = msg.get("preferences")
+    if not isinstance(prefs, dict):
+        return await fail(ws, "preferences_saved", "bad_preferences")
+    ok, clean = ldb.set_preferences(info[0], prefs)
+    await reply(ws, "preferences_saved", ok=ok, preferences=clean)
+
+
 HANDLERS = {
 
     "pair_request": on_pair_request,
@@ -1462,6 +1482,8 @@ HANDLERS = {
     "login": on_login,
     "resume_login": on_resume_login,
     "login_verify": on_login_verify,
+    "preferences_get": on_preferences_get,
+    "preferences_set": on_preferences_set,
 
     "connect_pc": on_connect_pc,
     "pc_status": on_pc_status,
