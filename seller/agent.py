@@ -33,7 +33,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.10"
+APP_VERSION = "1.2.11"
 
 
 # =========================================================
@@ -855,22 +855,31 @@ def show_pair_code(code, ttl, pair_url=""):
 
 
 def show_pairing_from_tray(icon=None, item=None):
-    """Reopen the latest one-time pairing QR and numeric code from the tray menu."""
+    """Show the current one-time pairing QR only while this Agent is awaiting first-time pairing."""
     data = dict(PAIRING_DATA)
     if not data.get("code") or not data.get("url"):
+        cfg = load_config()
+        already_linked = bool(str(cfg.get("agent_token", "")).strip())
+        message = (
+            "هذا الكمبيوتر مربوط بحسابك بالفعل. لا يحتاج إلى QR مرة أخرى. "
+            "افتح الموقع من الجوال وسجّل الدخول بنفس الحساب، ثم اضغط «اتصال بالكمبيوتر»."
+            if already_linked else
+            "لم يصدر الخادم رمز الربط بعد. تأكد من اتصال Agent بالإنترنت وانتظر ظهور [PAIR] في السجل. "
+            "لن يتم تنزيل أي ملف عند فتح خيار الباركود."
+        )
         try:
             import tkinter as tk
             from tkinter import messagebox
             root = tk.Tk()
             root.withdraw()
-            messagebox.showinfo(
-                "Remote Control",
-                "رمز الربط غير متاح حالياً. انتظر حتى يتصل Agent بالخادم ويصدر رمزاً جديداً."
-            )
+            messagebox.showinfo("Remote Control - حالة الربط", message)
             root.destroy()
         except Exception as exc:
-            print("[TRAY] Could not show pairing status:", exc, flush=True)
+            print("[PAIR] Pairing status:", message, "| UI error:", exc, flush=True)
         return
+    if int(data.get("ttl", 0)) <= 0:
+        PAIRING_DATA.update({"code": "", "ttl": 0, "url": ""})
+        return show_pairing_from_tray(icon, item)
     show_qr_window(data["code"], data["ttl"], data["url"])
 
 
@@ -1421,7 +1430,7 @@ def show_qr_window(code, ttl, pair_url):
 
 
 def open_log_console():
-    """Open a separate CMD log viewer; closing it never affects the Agent."""
+    """Open a separate live log window without shell metacharacter/quoting issues."""
     if os.name != "nt":
         return
     try:
@@ -1430,13 +1439,20 @@ def open_log_console():
             with open(LOG_PATH, "a", encoding="utf-8"):
                 pass
         ps_path = LOG_PATH.replace("'", "''")
-        command = (
-            "title Remote Control Agent - Live Log & "
-            "powershell.exe -NoLogo -NoProfile -Command "
-            '"Get-Content -LiteralPath ' + "'" + ps_path + "'" + ' -Tail 100 -Wait"'
+        ps_script = (
+            "$host.UI.RawUI.WindowTitle = 'Remote Control Agent - Live Log'; "
+            "Write-Host 'Remote Control Agent - Live Log' -ForegroundColor Cyan; "
+            "Write-Host ('Log file: " + ps_path + "') -ForegroundColor DarkGray; "
+            "Write-Host 'Showing the latest 100 lines; new entries appear automatically.'; "
+            "Write-Host ''; "
+            "Get-Content -LiteralPath '" + ps_path + "' -Tail 100 -Wait"
+        )
+        powershell = os.path.join(
+            os.environ.get("WINDIR", r"C:\Windows"),
+            "System32", "WindowsPowerShell", "v1.0", "powershell.exe"
         )
         subprocess.Popen(
-            ["cmd.exe", "/k", command],
+            [powershell, "-NoLogo", "-NoProfile", "-NoExit", "-Command", ps_script],
             creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0x10),
             close_fds=True
         )
