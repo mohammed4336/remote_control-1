@@ -896,6 +896,25 @@ button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{
   button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{transition:none!important}
 }
 
+
+/* Apply the same material to the actual settings pages and overlays */
+#settingsOverlay .settings-page,
+#settingsOverlay .settings-header,
+#settingsOverlay .settings-tabs,
+#settingsOverlay .settings-sidebar,
+#settingsOverlay .settings-main{
+  background-color:color-mix(in srgb,var(--bg2) var(--glass-alpha-dark),transparent);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.5);
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.5);
+}
+:root[data-theme="light"] #settingsOverlay .settings-page,
+:root[data-theme="light"] #settingsOverlay .settings-header,
+:root[data-theme="light"] #settingsOverlay .settings-tabs,
+:root[data-theme="light"] #settingsOverlay .settings-sidebar,
+:root[data-theme="light"] #settingsOverlay .settings-main{
+  background-color:color-mix(in srgb,#fff var(--glass-alpha-light),transparent);
+}
+
 </style>
 </head>
 
@@ -2228,9 +2247,10 @@ $('settingsGlassValue').textContent=$('settingsGlass').value+'%';
 $('settingsGlass').addEventListener('input',e=>{
   const value=Number(e.target.value);
   $('settingsGlassValue').textContent=value+'%';
-  setGlassEffect(value);
-  document.documentElement.style.setProperty('--glass-progress',value+'%');
   $('glassChoice').value=value;
+  $('glassValue').textContent=value+'%';
+  appearance.glass=value;
+  setGlassEffect(value);
 });
 $('settingsAppearanceSave').addEventListener('click',()=>{
   $('themeChoice').value=$('settingsTheme').value;
