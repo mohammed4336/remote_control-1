@@ -87,7 +87,7 @@ DEFAULT_RELAY = "https://remote-control-by-akira.onrender.com"
 streaming = {"on": False}
 audio_streaming = {"on": False}
 selected_monitor = {"index": 0}
-stream_settings = {"width": 800, "quality": 60, "fps": 20}
+stream_settings = {"width": 1920, "quality": 85, "fps": 60}
 
 flow = {
     "sent": [],
@@ -485,9 +485,9 @@ def handle_command(msg: dict):
 
     elif t == "quality":
         # Values are clamped to protect CPU and bandwidth.
-        stream_settings["width"] = max(480, min(1920, int(msg.get("width", 800))))
-        stream_settings["quality"] = max(35, min(90, int(msg.get("quality", 60))))
-        stream_settings["fps"] = max(5, min(60, int(msg.get("fps", 20))))
+        stream_settings["width"] = max(480, min(1920, int(msg.get("width", 1920))))
+        stream_settings["quality"] = max(35, min(90, int(msg.get("quality", 85))))
+        stream_settings["fps"] = max(5, min(60, int(msg.get("fps", 60))))
         print("[SCREEN] Quality:", stream_settings, flush=True)
 
     elif t == "stream":
