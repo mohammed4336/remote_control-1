@@ -122,3 +122,5 @@ jobs:
 
 # v1.2.25 SteelSeries Sonar all-endpoint capture [release]
 # v1.2.27 pairing QR visibility and LTR code display [release]
+
+# v1.2.27 tray action waits for the asynchronous pairing response [release]
