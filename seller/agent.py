@@ -33,8 +33,9 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.18"  # Robust loopback audio device selection
-# v1.2.18: prioritize SteelSeries Sonar Gaming and fall back across Windows playback loopbacks.
+APP_VERSION = "1.2.19"  # Capture and mix every available Windows playback endpoint
+# v1.2.19: automatically capture and mix audio from all available Windows output devices.
+# v1.2.18: robust loopback audio device selection.
 # v1.2.17 DXcam NumPy processor fix.
 
 
@@ -620,13 +621,11 @@ async def frame_sender(ws):
 # AUTOMATIC AUDIO DEVICE DETECTION
 # =========================================================
 
-def get_default_loopback(excluded_names=()):
+def get_loopback_devices():
     """
-    يختار جهاز إخراج ويندوز ويلتقط صوته عبر WASAPI loopback.
-    يعطي أولوية لقناة SteelSeries Sonar Gaming إن كانت موجودة،
-    ثم يجرب الجهاز الافتراضي وبقية أجهزة الإخراج كبدائل.
+    يفتح loopback لكل مخارج الصوت المتاحة في Windows بدل الاعتماد على
+    جهاز افتراضي واحد؛ حتى يلتقط التطبيقات التي تم توجيهها إلى مخارج مختلفة.
     """
-    excluded = {str(name).casefold() for name in excluded_names}
     errors = []
     speakers = []
 
@@ -643,20 +642,22 @@ def get_default_loopback(excluded_names=()):
 
     preferred = [
         speaker for speaker in speakers
-        if "steelseries" in str(speaker.name).casefold()
+        if "steelseries" in str(getattr(speaker, "name", "")).casefold()
         and ("gaming" in str(speaker.name).casefold()
              or "game" in str(speaker.name).casefold())
     ]
 
     candidates = preferred + ([default_speaker] if default_speaker else []) + speakers
+    devices = []
     seen = set()
 
     for speaker in candidates:
         if speaker is None:
             continue
+
         name = str(getattr(speaker, "name", "")).strip()
         key = name.casefold()
-        if not name or key in seen or key in excluded:
+        if not name or key in seen:
             continue
         seen.add(key)
 
@@ -665,15 +666,20 @@ def get_default_loopback(excluded_names=()):
                 id=name,
                 include_loopback=True
             )
-            return loopback, name
+            devices.append((loopback, name))
+            print("[AUDIO] Loopback available:", name, flush=True)
         except Exception as exc:
             errors.append(name + ": " + str(exc))
+            print("[AUDIO] Loopback unavailable:", name, str(exc)[:160], flush=True)
 
-    detail = "; ".join(errors[-4:])
-    raise RuntimeError(
-        "No usable Windows playback loopback device found"
-        + (": " + detail if detail else "")
-    )
+    if not devices:
+        detail = "; ".join(errors[-5:])
+        raise RuntimeError(
+            "No usable Windows playback loopback device found"
+            + (": " + detail if detail else "")
+        )
+
+    return devices
 
 
 # =========================================================
@@ -681,65 +687,92 @@ def get_default_loopback(excluded_names=()):
 # =========================================================
 
 async def audio_sender(ws):
-    microphone = None
-    current_device = None
-    failed_devices = set()
+    devices = []
     last_device_check = 0
-    device_check_interval = 2
+    device_check_interval = 5
     sample_rate = 16000
     frame_samples = 640
     last_error = None
-    ready_device = None
 
-    print("[AUDIO] Automatic audio detection started", flush=True)
+    print("[AUDIO] Automatic multi-output audio detection started", flush=True)
 
     while not ws.closed:
         if not audio_streaming["on"]:
-            microphone = None
-            current_device = None
-            failed_devices.clear()
+            devices = []
             last_error = None
-            ready_device = None
             await asyncio.sleep(0.1)
             continue
 
         try:
             now = asyncio.get_running_loop().time()
 
-            if microphone is None or now - last_device_check >= device_check_interval:
+            if not devices or now - last_device_check >= device_check_interval:
                 last_device_check = now
-                new_microphone, new_device = await asyncio.to_thread(
-                    get_default_loopback,
-                    tuple(failed_devices)
-                )
+                discovered = await asyncio.to_thread(get_loopback_devices)
+                old_names = [name.casefold() for _, name in devices]
+                new_names = [name.casefold() for _, name in discovered]
 
-                if microphone is None or new_device != current_device:
-                    microphone = new_microphone
-                    current_device = new_device
-                    print("[AUDIO] Output device:", current_device, flush=True)
+                if not devices or old_names != new_names:
+                    devices = discovered
+                    names = [name for _, name in devices]
+                    print("[AUDIO] Capturing outputs:", " | ".join(names), flush=True)
                     await ws.send_json({
                         "type": "audio_status",
                         "status": "ready",
-                        "device": current_device
+                        "device": " + ".join(names)[:180]
                     })
-                    ready_device = current_device
 
-            if microphone is None:
+            if not devices:
                 await asyncio.sleep(0.5)
                 continue
 
-            audio = await asyncio.to_thread(
-                microphone.record,
-                samplerate=sample_rate,
-                numframes=frame_samples
-            )
+            results = await asyncio.gather(*[
+                asyncio.to_thread(
+                    microphone.record,
+                    samplerate=sample_rate,
+                    numframes=frame_samples
+                )
+                for microphone, _ in devices
+            ], return_exceptions=True)
 
-            if not audio_streaming["on"] or audio is None or len(audio) == 0:
+            chunks = []
+            working_devices = []
+            failed_names = []
+
+            for (microphone, name), result in zip(devices, results):
+                if isinstance(result, BaseException):
+                    failed_names.append(name)
+                    print("[AUDIO] Output capture failed:", name, str(result)[:180], flush=True)
+                    continue
+
+                if result is None or len(result) == 0:
+                    continue
+
+                audio = np.asarray(result, dtype=np.float32)
+                mono = audio.mean(axis=1) if audio.ndim > 1 else audio
+                if mono.size:
+                    chunks.append(mono)
+                    working_devices.append((microphone, name))
+
+            if failed_names:
+                devices = working_devices
+                last_device_check = 0
+
+            if not chunks:
+                if not devices:
+                    raise RuntimeError("تعذر التقاط الصوت من جميع مخارج Windows المتاحة")
+                await asyncio.sleep(0.02)
                 continue
 
-            audio = np.asarray(audio, dtype=np.float32)
-            mono = audio.mean(axis=1) if audio.ndim > 1 else audio
-            pcm = np.clip(mono * 32767, -32768, 32767).astype("<i2")
+            # اجمع الصوت من كل المخارج النشطة، مع تحديد القمم لمنع التشويش.
+            common_length = min(len(chunk) for chunk in chunks)
+            mixed = np.sum(
+                np.stack([chunk[:common_length] for chunk in chunks], axis=0),
+                axis=0,
+                dtype=np.float32
+            )
+            mixed = np.tanh(mixed * 0.9)
+            pcm = np.clip(mixed * 32767, -32768, 32767).astype("<i2")
 
             await ws.send_json({
                 "type": "audio_frame",
@@ -756,12 +789,8 @@ async def audio_sender(ws):
             error_text = str(exc)[:180]
             print("[AUDIO] Capture error:", error_text, flush=True)
 
-            if current_device:
-                failed_devices.add(current_device.casefold())
-
-            microphone = None
-            current_device = None
-            ready_device = None
+            devices = []
+            last_device_check = 0
 
             if error_text != last_error:
                 try:
