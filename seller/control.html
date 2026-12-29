@@ -769,9 +769,23 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 @media(max-width:520px){.settings-overlay{padding:0;align-items:flex-end}.settings-dialog{max-height:94dvh;border-radius:22px 22px 0 0}.settings-header{padding:15px}.settings-content{padding:15px}.settings-tabs{padding:10px}.settings-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
 
 
-/* منع تداخل زر الإعدادات مع شريط الحالة وزر قطع الاتصال */
-#controlScreen .statusbar{padding-inline-start:64px;}
-#controlScreen.expanded-view .statusbar{padding-inline-start:64px;}
+/* منع تداخل زر الإعدادات مع أزرار شريط الحالة على الجوال.
+   في RTL يكون زر الإعدادات عند inline-end (الجهة اليسرى)، لذا نحجز المساحة في الجهة نفسها. */
+#settingsOpenBtn{z-index:130;}
+#controlScreen .statusbar{padding-inline-end:64px;}
+#controlScreen.expanded-view .statusbar{padding-inline-end:64px;}
+@media(max-width:520px){
+  #settingsOpenBtn{
+    top:max(10px,env(safe-area-inset-top));
+    inset-inline-end:10px;
+    width:40px;
+    height:40px;
+  }
+  #controlScreen .statusbar,
+  #controlScreen.expanded-view .statusbar{
+    padding-inline-end:58px;
+  }
+}
 
 /* تحكم بالشفافية فقط: بدون تمويه أو انعكاسات زجاجية */
 :root{
