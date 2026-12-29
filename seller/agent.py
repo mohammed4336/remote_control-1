@@ -34,7 +34,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.26"  # Fix pairing QR visibility and force LTR English code display
+APP_VERSION = "1.2.26"  # Fix pairing QR visibility and force LTR English code display [release]
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
