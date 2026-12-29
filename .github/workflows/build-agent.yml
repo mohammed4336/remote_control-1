@@ -12,7 +12,7 @@ on:
       version:
         description: "Release version (must match APP_VERSION in seller/agent.py)"
         required: true
-        default: "1.2.14"
+        default: "1.2.15"
 permissions:
   contents: write
 jobs:
@@ -20,7 +20,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]') }}
     runs-on: windows-latest
     env:
-      RELEASE_VERSION: ${{ inputs.version || '1.2.14' }}
+      RELEASE_VERSION: ${{ inputs.version || '1.2.15' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -78,17 +78,22 @@ jobs:
           from aiortc.codecs.h264 import H264Encoder
           from aiortc.codecs.base import EncoderConfig
           encoder = H264Encoder()
-          config = EncoderConfig(max_payload_size=1200, target_bitrate=2000000)
+          import time
+          config = EncoderConfig(max_payload_size=1200, target_bitrate=8000000)
           encoded = 0
-          for index in range(3):
-              frame = av.VideoFrame(640, 360, "yuv420p")
+          started = time.perf_counter()
+          for index in range(30):
+              frame = av.VideoFrame(1920, 1080, "yuv420p")
               frame.pts = index
               frame.time_base = Fraction(1, 60)
               payloads, timestamp = encoder.encode(frame, config=config)
               encoded += len(payloads)
-          if encoded == 0:
-              raise RuntimeError("H.264 encoder produced no RTP payloads")
-          print("LOW-LATENCY H.264 60 FPS ENCODER OK; RTP packets:", encoded)
+          elapsed = time.perf_counter() - started
+          if encoded == 0 or encoder.codec is None:
+              raise RuntimeError("1080p H.264 encoder produced no RTP payloads")
+          print("1080P H.264 ENCODER:", getattr(encoder, "_remote_encoder_name", "unknown"))
+          print("1080P ENCODE THROUGHPUT:", round(30 / elapsed, 1), "FPS; RTP packets:", encoded)
+          print("NVENC is selected automatically on supported NVIDIA systems; otherwise libx264 is used.")
           '@ | python -
       - name: Build EXE
         shell: pwsh
