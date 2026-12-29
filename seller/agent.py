@@ -34,7 +34,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.25"  # Live-refresh pairing QR when the one-time code rotates
+APP_VERSION = "1.2.26"  # Fix pairing QR visibility and force LTR English code display
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -889,7 +889,7 @@ def show_pair_code(code, ttl, pair_url=""):
         "expires_at": time.time() + max(0, int(ttl)),
         "url": str(pair_url or "")
     })
-    pretty = f"{str(code)[:4]} - {str(code)[4:]}"
+    pretty = f"\u200e{str(code)[:4]} - {str(code)[4:]}\u200e"
     if pair_url:
         show_qr_window(str(code), int(ttl), pair_url)
     print(f"[PAIR] Manual fallback code: {pretty}", flush=True)
@@ -1449,7 +1449,10 @@ def show_qr_window(code, ttl, pair_url):
             root.title("Remote Control - Link this computer")
             root.resizable(False, False)
             root.attributes("-topmost", True)
+            root.configure(background="white")
             frame = ttk.Frame(root, padding=18)
+            frame.pack_configure()
+            frame.configure()
             frame.pack()
             ttk.Label(
                 frame,
@@ -1457,12 +1460,17 @@ def show_qr_window(code, ttl, pair_url):
                 font=("Segoe UI", 12, "bold")
             ).pack(pady=(0, 10))
 
-            image_label = ttk.Label(frame)
-            image_label.pack()
-            code_label = ttk.Label(frame, font=("Segoe UI", 10))
-            code_label.pack(pady=(10, 2))
-            ttl_label = ttk.Label(frame)
-            ttl_label.pack()
+            image_label = ttk.Label(frame, anchor="center")
+            image_label.pack(padx=8, pady=6)
+            code_label = ttk.Label(
+                frame,
+                font=("Segoe UI", 13, "bold"),
+                anchor="center",
+                justify="center"
+            )
+            code_label.pack(pady=(10, 2), fill="x")
+            ttl_label = ttk.Label(frame, anchor="center", justify="center")
+            ttl_label.pack(fill="x")
             ttk.Label(
                 frame,
                 text="بعد الربط يمكنك إغلاق هذه النافذة؛ سيبقى البرنامج بالخلفية.",
@@ -1490,20 +1498,26 @@ def show_qr_window(code, ttl, pair_url):
                     signature = (current_code, current_url)
 
                     if current_code and current_url and signature != QR_WINDOW_STATE.get("signature"):
-                        qr = qrcode.QRCode(box_size=7, border=2)
+                        # Build a high-contrast QR image and keep the Tk image alive.
+                        qr = qrcode.QRCode(
+                            version=None,
+                            error_correction=qrcode.constants.ERROR_CORRECT_M,
+                            box_size=9,
+                            border=4
+                        )
                         qr.add_data(current_url)
                         qr.make(fit=True)
                         qr_image = qr.make_image(
-                            fill_color="black",
-                            back_color="white"
+                            fill_color="#000000",
+                            back_color="#ffffff"
                         ).convert("RGB")
                         photo = ImageTk.PhotoImage(qr_image, master=root)
-                        image_label.configure(image=photo)
+                        image_label.configure(image=photo, text="")
                         image_label.image = photo
                         QR_WINDOW_STATE["photo"] = photo
                         QR_WINDOW_STATE["signature"] = signature
                         code_label.configure(
-                            text=f"رمز الربط: {current_code[:4]} - {current_code[4:]}"
+                            text=f"رمز الربط: \u200e{current_code[:4]} - {current_code[4:]}\u200e"
                         )
 
                     remaining = max(
@@ -1524,6 +1538,8 @@ def show_qr_window(code, ttl, pair_url):
                     print("[PAIR] QR refresh error:", exc, flush=True)
 
             root.protocol("WM_DELETE_WINDOW", root.destroy)
+            root.update_idletasks()
+            root.update()
             refresh_display()
             root.mainloop()
         except Exception as exc:
