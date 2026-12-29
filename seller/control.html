@@ -1604,7 +1604,6 @@ textarea::placeholder,
       </div>
       <label class="remember-row"><input id="keepSignedIn" type="checkbox" checked> تذكرني على هذا الجهاز</label>
       <button class="btn" id="loginBtn">دخول</button>
-      <button class="btn ghost" id="cameraPairBtn" type="button">📷 مسح رمز QR بالكاميرا</button>
       <button class="btn ghost" id="passkeyLoginBtn" type="button">🫆 الدخول بالبصمة أو مفتاح المرور</button>
       <button class="btn ghost" id="goSignupBtn">إنشاء حساب جديد</button>
       <a class="btn ghost" href="/download/agent.exe" style="display:block;text-decoration:none;text-align:center">⬇ تحميل Agent للويندوز</a>
@@ -3624,81 +3623,8 @@ $('audioToggleBtn').addEventListener('click',async()=>{
   if($('settingsAudioToggle'))$('settingsAudioToggle').textContent=audioEnabled?'إيقاف صوت الكمبيوتر':'تشغيل صوت الكمبيوتر';
 });
 
-/* ربط الكمبيوتر بمسح QR عبر كاميرا الجوال */
-let pairCameraStream=null,pairCameraFrame=0,pairCameraDetector=null,pairCameraCanvas=null,pairCameraContext=null,pairCameraJsQrReady=false,pairCameraStarting=false;
-function stopPairCamera(){
-  if(pairCameraFrame) cancelAnimationFrame(pairCameraFrame);
-  pairCameraFrame=0;
-  if(pairCameraStream){pairCameraStream.getTracks().forEach(track=>track.stop());pairCameraStream=null;}
-  const video=$('pairCameraVideo');if(video)video.srcObject=null;
-  $('pairCameraOverlay').style.display='none';pairCameraStarting=false;
-}
-function extractPairCode(raw){
-  const value=String(raw||'').trim();
-  if(/^\d{8}$/.test(value))return value;
-  try{const url=new URL(value);const code=url.searchParams.get('pair')||'';return /^\d{8}$/.test(code)?code:'';}catch(e){return '';}
-}
-async function loadPairJsQr(){
-  if(window.jsQR)return true;
-  if(pairCameraJsQrReady)return !!window.jsQR;
-  pairCameraJsQrReady=true;
-  await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});
-  return !!window.jsQR;
-}
-async function startPairCamera(){
-  if(pairCameraStarting)return;
-  pairCameraStarting=true;setErr('');$('pairCameraOverlay').style.display='flex';$('pairCameraStatus').textContent='نطلب إذن الكاميرا…';
-  try{
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error('camera_unavailable');
-    pairCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
-    const video=$('pairCameraVideo');video.srcObject=pairCameraStream;await video.play();
-    pairCameraCanvas=document.createElement('canvas');pairCameraContext=pairCameraCanvas.getContext('2d',{willReadFrequently:true});
-    if('BarcodeDetector' in window){try{pairCameraDetector=new BarcodeDetector({formats:['qr_code']});}catch(e){pairCameraDetector=null;}}
-    if(!pairCameraDetector){await loadPairJsQr();if(!window.jsQR)throw new Error('scanner_unavailable');}
-    $('pairCameraStatus').textContent='وجّه الكاميرا إلى رمز QR…';scanPairCameraFrame();
-  }catch(e){
-    stopPairCamera();
-    const message=e?.name==='NotAllowedError'?'اسمح للموقع باستخدام الكاميرا من إعدادات المتصفح.':e?.name==='NotFoundError'?'لم يتم العثور على كاميرا في هذا الجهاز.':e?.message==='scanner_unavailable'?'تعذر تحميل قارئ QR. تحقق من الإنترنت أو استخدم متصفحًا حديثًا.':'تعذر تشغيل الكاميرا. افتح الموقع عبر HTTPS وتأكد من أذونات الكاميرا.';
-    setErr(message);
-  }finally{pairCameraStarting=false;}
-}
-async function scanPairCameraFrame(){
-  if(!pairCameraStream)return;
-  const video=$('pairCameraVideo');
-  if(video.readyState>=2&&video.videoWidth){
-    try{
-      pairCameraCanvas.width=video.videoWidth;pairCameraCanvas.height=video.videoHeight;
-      pairCameraContext.drawImage(video,0,0,pairCameraCanvas.width,pairCameraCanvas.height);
-      let raw='';
-      if(pairCameraDetector){const codes=await pairCameraDetector.detect(video);if(codes.length)raw=codes[0].rawValue||'';}
-      else if(window.jsQR){const frame=pairCameraContext.getImageData(0,0,pairCameraCanvas.width,pairCameraCanvas.height);const result=window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'});if(result)raw=result.data||'';}
-      const code=extractPairCode(raw);if(code){finishPairCamera(code);return;}
-    }catch(e){}
-  }
-  pairCameraFrame=requestAnimationFrame(scanPairCameraFrame);
-}
-function finishPairCamera(code){
-  stopPairCamera();pendingPairCode=code;$('pairCode').value=code.slice(0,4)+'-'+code.slice(4);setErr('');
-  setInfo('تمت قراءة الرمز بنجاح. جاري إكمال ربط الكمبيوتر…');
-  if(authed){showStep('stepPc');setBusy($('pairBtn'),true);send({type:'pair_confirm',code:pendingPairCode});}
-  else if(acc&&acc.token){if(!tryResume()){showStep('stepLogin');setInfo('تمت قراءة الرمز. سجّل الدخول لإكمال الربط.');}}
-  else{showStep('stepLogin');setInfo('تمت قراءة الرمز. سجّل الدخول مرة واحدة لإكمال ربط الكمبيوتر تلقائيًا.');$('loginUser').focus();}
-}
-$('cameraPairBtn').addEventListener('click',startPairCamera);
-$('pairCameraClose').addEventListener('click',stopPairCamera);
-$('pairCameraOverlay').addEventListener('click',e=>{if(e.target===$('pairCameraOverlay'))stopPairCamera();});
-window.addEventListener('pagehide',stopPairCamera);
+
 
 </script>
-<!-- ماسح رمز الربط بالكاميرا -->
-<div id="pairCameraOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(3,8,14,.94);padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));align-items:center;justify-content:center">
-  <div style="width:min(100%,440px);display:flex;flex-direction:column;gap:14px;text-align:center">
-    <div style="font-size:19px;font-weight:900;color:var(--text)">مسح رمز ربط الكمبيوتر</div>
-    <div style="font-size:13px;line-height:1.8;color:var(--muted)">وجّه الكاميرا إلى رمز QR الظاهر في برنامج تحكم بعيد على الكمبيوتر.</div>
-    <video id="pairCameraVideo" playsinline muted autoplay style="width:100%;max-height:55vh;object-fit:contain;border:1px solid var(--teal);border-radius:18px;background:#000"></video>
-    <div id="pairCameraStatus" style="min-height:22px;color:var(--teal);font-size:13px" aria-live="polite">جاري تشغيل الكاميرا…</div>
-    <button class="btn ghost" id="pairCameraClose" type="button">إلغاء</button>
-  </div>
-</div>
 </body>
 </html>
