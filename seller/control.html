@@ -95,6 +95,17 @@ body{
   backdrop-filter:blur(18px);
   -webkit-backdrop-filter:blur(18px);
 }
+/* طبّق مستوى الزجاج بعد القاعدة العامة حتى لا تطغى عليها */
+.glass{
+  background:rgba(255,255,255,var(--glass-alpha,.0475)) !important;
+  border-color:rgba(255,255,255,var(--glass-border-alpha,.0725)) !important;
+  backdrop-filter:blur(var(--glass-blur,16px)) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) !important;
+}
+:root[data-theme="light"] .glass{
+  background:rgba(255,255,255,var(--glass-light-alpha,.575)) !important;
+  border-color:rgba(28,43,67,var(--glass-light-border-alpha,.11)) !important;
+}
 
 /* شاشة الاتصال */
 #connectScreen{
@@ -1525,6 +1536,11 @@ function applyAppearance(prefs){
   appearance.glass=glass;
   document.documentElement.style.setProperty('--glass-level',glass);
   document.documentElement.style.setProperty('--glass-progress',glass+'%');
+  document.documentElement.style.setProperty('--glass-alpha',(0.015+glass*0.00065).toFixed(4));
+  document.documentElement.style.setProperty('--glass-border-alpha',(0.035+glass*0.00075).toFixed(4));
+  document.documentElement.style.setProperty('--glass-blur',(5+glass*0.22)+'px');
+  document.documentElement.style.setProperty('--glass-light-alpha',(0.35+glass*0.0045).toFixed(4));
+  document.documentElement.style.setProperty('--glass-light-border-alpha',(0.06+glass*0.001).toFixed(4));
   if($('themeChoice')) $('themeChoice').value=appearance.theme;
   if($('accentChoice')) $('accentChoice').value=appearance.accent;
   if($('glassChoice')) $('glassChoice').value=glass;
