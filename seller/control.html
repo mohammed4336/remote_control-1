@@ -31,6 +31,10 @@
   --text:#eaeef4;
   --muted:#8a93a6;
 }
+.appearance-menu{position:absolute;top:14px;inset-inline-end:14px;z-index:50;direction:rtl}
+.appearance-toggle{border:1px solid var(--panel-b);background:var(--panel);color:var(--text);border-radius:12px;padding:9px 13px;font:600 13px 'Tajawal',sans-serif;cursor:pointer;backdrop-filter:blur(12px)}
+.appearance-panel{position:absolute;top:46px;inset-inline-end:0;width:min(310px,calc(100vw - 28px));padding:14px;box-shadow:0 14px 38px rgba(0,0,0,.22);backdrop-filter:blur(18px)}
+.appearance-panel[hidden]{display:none!important}
 :root[data-theme="light"]{--bg:#f3f6fb;--bg2:#fff;--panel:rgba(255,255,255,.82);--panel-b:rgba(28,43,67,.13);--text:#172033;--muted:#68758b}
 :root[data-theme="light"] body{background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--teal) 12%,transparent),transparent 60%),var(--bg)}
 :root[data-theme="light"] .glass{box-shadow:0 8px 28px rgba(24,39,65,.06)}
@@ -681,6 +685,24 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
 <!-- شاشة الاتصال -->
 <div id="connectScreen">
+  <div class="appearance-menu" id="appearanceMenu">
+    <button type="button" id="appearanceToggle" class="appearance-toggle" aria-expanded="false" aria-controls="appearanceSettings">⚙ المظهر</button>
+    <div class="field glass appearance-panel" id="appearanceSettings" hidden>
+      <label style="font-weight:700;font-size:14px">🎨 المظهر والألوان</label>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+        <label style="flex:1;min-width:130px">نمط العرض
+          <select id="themeChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
+            <option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
+          </select>
+        </label>
+        <label style="flex:1;min-width:130px">اختر لونك
+          <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختيار لون الواجهة" style="display:block;width:100%;height:42px;margin-top:5px;padding:4px;border-radius:10px;background:var(--bg2);border:1px solid var(--panel-b);cursor:pointer">
+        </label>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">تُحفظ اختياراتك محليًا، وتُزامن مع حسابك بعد تسجيل الدخول.</div>
+      <div id="appearanceSaveState" style="font-size:11px;color:var(--muted);margin-top:5px" aria-live="polite"></div>
+    </div>
+  </div>
   <div class="logo-ring"><div class="logo-dot"></div></div>
   <button class="btn ghost" id="installBtn" style="display:none;">📲 ثبّت التطبيق على جوالك</button>
 
@@ -773,21 +795,6 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <button class="btn" id="pairBtn" type="button" style="margin-top:10px;width:100%;display:block">ربط الكمبيوتر</button>
       </div>
 
-      <div class="field glass" id="appearanceSettings" style="margin-top:12px">
-        <label style="font-weight:700;font-size:14px">🎨 المظهر والألوان</label>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
-          <label style="flex:1;min-width:130px">نمط العرض
-            <select id="themeChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
-              <option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
-            </select>
-          </label>
-          <label style="flex:1;min-width:130px">اختر لونك
-            <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختيار لون الواجهة" style="display:block;width:100%;height:42px;margin-top:5px;padding:4px;border-radius:10px;background:var(--bg2);border:1px solid var(--panel-b);cursor:pointer">
-          </label>
-        </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:8px">تُحفظ اختياراتك في حسابك وتنتقل معك عند تسجيل الدخول من جهاز آخر.</div>
-        <div id="appearanceSaveState" style="font-size:11px;color:var(--muted);margin-top:5px" aria-live="polite"></div>
-      </div>
       <button class="btn" id="connectPcBtn">اتصال بالجهاز</button>
       <button class="btn ghost" id="passkeySetupBtn" type="button">🔐 تفعيل البصمة / Face ID / Windows Hello</button>
       <button class="btn ghost" id="passkeyDeleteBtn" type="button">حذف مفاتيح المرور المسجلة</button>
@@ -1352,7 +1359,9 @@ function send(obj){
 }
 
 const APPEARANCE_DEFAULTS={theme:'system',accent:'#57f0c9'};
-let appearance={...APPEARANCE_DEFAULTS};
+const APPEARANCE_KEY='rc_appearance_v1';
+function readLocalAppearance(){try{return JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'{}')||{};}catch(e){return {};}}
+let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function applyAppearance(prefs){
   appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
   const theme=appearance.theme==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):appearance.theme;
@@ -1365,8 +1374,13 @@ function requestAppearance(){if(ws&&ws.readyState===1)send({type:'preferences_ge
 function saveAppearance(){
   appearance={theme:$('themeChoice').value,accent:$('accentChoice').value};
   applyAppearance(appearance);
-  $('appearanceSaveState').textContent='جاري حفظ الإعدادات في حسابك…';
-  send({type:'preferences_set',preferences:appearance});
+  try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance));}catch(e){}
+  if(ws&&ws.readyState===1&&acc){
+    $('appearanceSaveState').textContent='جاري مزامنة الإعدادات مع حسابك…';
+    send({type:'preferences_set',preferences:appearance});
+  }else{
+    $('appearanceSaveState').textContent='تم حفظ المظهر على هذا الجهاز. ستتم مزامنته بعد تسجيل الدخول.';
+  }
 }
 
 
@@ -1645,7 +1659,17 @@ function onMessage(ev){
     $('dOtp').focus();
 
   }else if(t==='preferences_result'){
-    if(m.ok){applyAppearance(m.preferences||{});$('appearanceSaveState').textContent='تم تحميل إعدادات حسابك.';}
+    if(m.ok){
+      const remote=m.preferences||{};
+      if(remote.theme||remote.accent){
+        applyAppearance(remote);
+        try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance));}catch(e){}
+        $('appearanceSaveState').textContent='تم تحميل مظهر حسابك ومزامنته.';
+      }else{
+        applyAppearance(appearance);
+        send({type:'preferences_set',preferences:appearance});
+      }
+    }
   }else if(t==='preferences_saved'){
     $('appearanceSaveState').textContent=m.ok?'تم حفظ المظهر في حسابك.':'تعذر حفظ الإعدادات.';
   }else if(t==='login_ok'){
@@ -2133,6 +2157,18 @@ $('refreshPcBtn').addEventListener('click',()=>{
 });
 
 /* تسجيل الخروج */
+$('appearanceToggle').addEventListener('click',()=>{
+  const panel=$('appearanceSettings');
+  const open=panel.hidden;
+  panel.hidden=!open;
+  $('appearanceToggle').setAttribute('aria-expanded',String(open));
+});
+document.addEventListener('click',e=>{
+  if(!$('appearanceMenu').contains(e.target)){
+    $('appearanceSettings').hidden=true;
+    $('appearanceToggle').setAttribute('aria-expanded','false');
+  }
+});
 $('themeChoice').addEventListener('change',saveAppearance);
 $('accentChoice').addEventListener('change',saveAppearance);
 if(window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(appearance.theme==='system')applyAppearance(appearance);});
