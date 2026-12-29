@@ -31,6 +31,9 @@
   --text:#eaeef4;
   --muted:#8a93a6;
 }
+:root[data-theme="light"]{--bg:#f3f6fb;--bg2:#fff;--panel:rgba(255,255,255,.82);--panel-b:rgba(28,43,67,.13);--text:#172033;--muted:#68758b}
+:root[data-theme="light"] body{background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--teal) 12%,transparent),transparent 60%),var(--bg)}
+:root[data-theme="light"] .glass{box-shadow:0 8px 28px rgba(24,39,65,.06)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
 html,body{height:100%;}
 body{
@@ -770,6 +773,23 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <button class="btn" id="pairBtn" type="button" style="margin-top:10px;width:100%;display:block">ربط الكمبيوتر</button>
       </div>
 
+      <div class="field glass" id="appearanceSettings" style="margin-top:12px">
+        <label style="font-weight:700;font-size:14px">🎨 المظهر والألوان</label>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+          <label style="flex:1;min-width:130px">نمط العرض
+            <select id="themeChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
+              <option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
+            </select>
+          </label>
+          <label style="flex:1;min-width:130px">اللون الرئيسي
+            <select id="accentChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
+              <option value="#57f0c9">تركواز</option><option value="#8b7fff">بنفسجي</option><option value="#4da3ff">أزرق</option><option value="#ff7ab6">وردي</option><option value="#ffb454">برتقالي</option><option value="#7bd88f">أخضر</option>
+            </select>
+          </label>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:8px">تُحفظ اختياراتك في حسابك وتنتقل معك عند تسجيل الدخول من جهاز آخر.</div>
+        <div id="appearanceSaveState" style="font-size:11px;color:var(--muted);margin-top:5px" aria-live="polite"></div>
+      </div>
       <button class="btn" id="connectPcBtn">اتصال بالجهاز</button>
       <button class="btn ghost" id="passkeySetupBtn" type="button">🔐 تفعيل البصمة / Face ID / Windows Hello</button>
       <button class="btn ghost" id="passkeyDeleteBtn" type="button">حذف مفاتيح المرور المسجلة</button>
@@ -1333,6 +1353,25 @@ function send(obj){
   if(ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
 }
 
+const APPEARANCE_DEFAULTS={theme:'system',accent:'#57f0c9'};
+let appearance={...APPEARANCE_DEFAULTS};
+function applyAppearance(prefs){
+  appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
+  const theme=appearance.theme==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):appearance.theme;
+  document.documentElement.dataset.theme=theme;
+  document.documentElement.style.setProperty('--teal',appearance.accent);
+  if($('themeChoice')) $('themeChoice').value=appearance.theme;
+  if($('accentChoice')) $('accentChoice').value=appearance.accent;
+}
+function requestAppearance(){if(ws&&ws.readyState===1)send({type:'preferences_get'});}
+function saveAppearance(){
+  appearance={theme:$('themeChoice').value,accent:$('accentChoice').value};
+  applyAppearance(appearance);
+  $('appearanceSaveState').textContent='جاري حفظ الإعدادات في حسابك…';
+  send({type:'preferences_set',preferences:appearance});
+}
+
+
 /* الحساب */
 const LS_KEY = 'rc_account_v2';
 
@@ -1607,6 +1646,10 @@ function onMessage(ev){
     showStep('stepNewDevice');
     $('dOtp').focus();
 
+  }else if(t==='preferences_result'){
+    if(m.ok){applyAppearance(m.preferences||{});$('appearanceSaveState').textContent='تم تحميل إعدادات حسابك.';}
+  }else if(t==='preferences_saved'){
+    $('appearanceSaveState').textContent=m.ok?'تم حفظ المظهر في حسابك.':'تعذر حفظ الإعدادات.';
   }else if(t==='login_ok'){
     if(msg.token){
       acc = {username:msg.username,token:msg.token};
@@ -1624,6 +1667,8 @@ function onMessage(ev){
       resuming = false;
       autoLogin = false;
       showStep('stepPc');
+    requestAppearance();
+      requestAppearance();
       $('pairCode').value = pendingPairCode.slice(0,4) + '-' + pendingPairCode.slice(4);
       setBusy($('pairBtn'),true);
       send({type:'pair_confirm',code:pendingPairCode});
@@ -2090,6 +2135,10 @@ $('refreshPcBtn').addEventListener('click',()=>{
 });
 
 /* تسجيل الخروج */
+$('themeChoice').addEventListener('change',saveAppearance);
+$('accentChoice').addEventListener('change',saveAppearance);
+if(window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(appearance.theme==='system')applyAppearance(appearance);});
+applyAppearance(appearance);
 $('logoutBtn').addEventListener('click',()=>{
   noResume = true;
   resuming = false;
