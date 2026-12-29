@@ -105,4 +105,4 @@ jobs:
           fail_on_unmatched_files: true
 
 # Release v1.1.4: hardened Agent self-update replacement and rollback.
-# v1.2.9 tray CMD release [release]
+# v1.2.9 tray pairing QR menu [release]
