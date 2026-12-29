@@ -34,7 +34,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.26"  # Fix pairing QR visibility and force LTR English code display [release]
+APP_VERSION = "1.2.27"  # Wait for server pairing response before showing QR status [release]
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -391,6 +391,9 @@ REASONS = {
     "locked": "Too many wrong attempts.",
     "rate_limited": "Too many attempts. Wait a few minutes.",
     "bad_request": "Could not request a pairing code.",
+    "server_busy": "The pairing server is busy. Try again shortly.",
+    "already_registered": "This Agent is already registered. Check its saved account link.",
+    "bad_device": "The Agent device identity could not be read.",
 }
 
 FATAL = {
@@ -896,32 +899,67 @@ def show_pair_code(code, ttl, pair_url=""):
 
 
 def show_pairing_from_tray(icon=None, item=None):
-    """Show the current one-time pairing QR only while this Agent is awaiting first-time pairing."""
+    """Open the current pairing QR, waiting briefly for the async server response if needed."""
     data = dict(PAIRING_DATA)
-    if not data.get("code") or not data.get("url"):
-        cfg = load_config()
-        already_linked = bool(str(cfg.get("agent_token", "")).strip())
+    if (
+        data.get("code")
+        and data.get("url")
+        and float(data.get("expires_at", 0)) > time.time()
+    ):
+        remaining = max(1, int(float(data["expires_at"]) - time.time()))
+        show_qr_window(data["code"], remaining, data["url"])
+        return
+
+    cfg = load_config()
+    if str(cfg.get("agent_token", "")).strip():
         message = (
             "هذا الكمبيوتر مربوط بحسابك بالفعل. لا يحتاج إلى QR مرة أخرى. "
             "افتح الموقع من الجوال وسجّل الدخول بنفس الحساب، ثم اضغط «اتصال بالكمبيوتر»."
-            if already_linked else
-            "لم يصدر الخادم رمز الربط بعد. تأكد من اتصال Agent بالإنترنت وانتظر ظهور [PAIR] في السجل. "
-            "لن يتم تنزيل أي ملف عند فتح خيار الباركود."
         )
-        try:
-            import tkinter as tk
-            from tkinter import messagebox
-            root = tk.Tk()
-            root.withdraw()
-            messagebox.showinfo("Remote Control - حالة الربط", message)
-            root.destroy()
-        except Exception as exc:
-            print("[PAIR] Pairing status:", message, "| UI error:", exc, flush=True)
+        _show_pairing_status(message)
         return
-    if int(data.get("ttl", 0)) <= 0:
-        PAIRING_DATA.update({"code": "", "ttl": 0, "url": ""})
-        return show_pairing_from_tray(icon, item)
-    show_qr_window(data["code"], data["ttl"], data["url"])
+
+    print("[PAIR] QR requested from tray; waiting for server pairing response...", flush=True)
+
+    def wait_for_pair_code():
+        deadline = time.time() + 25
+        while time.time() < deadline:
+            current = dict(PAIRING_DATA)
+            if (
+                current.get("code")
+                and current.get("url")
+                and float(current.get("expires_at", 0)) > time.time()
+            ):
+                remaining = max(1, int(float(current["expires_at"]) - time.time()))
+                print("[PAIR] Server pairing code received; opening QR window.", flush=True)
+                show_qr_window(current["code"], remaining, current["url"])
+                return
+            time.sleep(0.25)
+
+        message = (
+            "ما وصل رمز الربط من الخادم خلال 25 ثانية.\n"
+            "تحقق من اتصال Agent، ثم افتح سجل Agent وابحث عن [PAIR]. "
+            "إذا ظهر Pairing request failed فسيظهر سبب الرفض في السجل."
+        )
+        _show_pairing_status(message)
+
+    threading.Thread(
+        target=wait_for_pair_code,
+        daemon=True,
+        name="PairingCodeWait"
+    ).start()
+
+
+def _show_pairing_status(message):
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showinfo("Remote Control - حالة الربط", message)
+        root.destroy()
+    except Exception as exc:
+        print("[PAIR] Pairing status:", message, "| UI error:", exc, flush=True)
 
 
 # =========================================================
@@ -1149,6 +1187,7 @@ async def run(
                                     break
 
                                 code = str(msg.get("code", ""))
+                                print("[PAIR] Server issued a pairing code; preparing QR display.", flush=True)
 
                                 if (
                                     len(code) != 8
