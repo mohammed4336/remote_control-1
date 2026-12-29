@@ -44,7 +44,7 @@
 .appearance-save-state{min-height:20px;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.7}
 @media(max-width:380px){.appearance-panel{inset-inline-end:10px;width:calc(100vw - 20px);padding:15px}.appearance-menu{inset-inline-end:10px}}
 :root[data-theme="light"]{--bg:#f3f6fb;--bg2:#fff;--panel:rgba(255,255,255,.82);--panel-b:rgba(28,43,67,.13);--text:#172033;--muted:#68758b}
-:root[data-theme="light"] body{background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--teal) 12%,transparent),transparent 60%),var(--bg)}
+:root[data-theme="light"] body{background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--teal) 20%,transparent),transparent 60%),var(--bg)}
 :root[data-theme="light"] .glass{box-shadow:0 8px 28px rgba(24,39,65,.06)}
 :root[data-theme="light"] .field,
 :root[data-theme="light"] .appearance-panel,
@@ -73,8 +73,8 @@ body{
   font-family:'Tajawal',sans-serif;
   color:var(--text);
   background:
-    radial-gradient(1200px 600px at 15% -10%,rgba(87,240,201,.10),transparent 60%),
-    radial-gradient(1000px 700px at 110% 10%,rgba(139,127,255,.12),transparent 55%),
+    radial-gradient(1200px 620px at 15% -10%,color-mix(in srgb,var(--teal) 24%,transparent),transparent 62%),
+    radial-gradient(1000px 700px at 110% 8%,color-mix(in srgb,var(--teal) 15%,transparent),transparent 58%),
     var(--bg);
   min-height:100vh;
   display:flex;
@@ -125,12 +125,12 @@ body{
 .logo-ring{
   width:92px;height:92px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(circle at 30% 30%,rgba(87,240,201,.25),rgba(139,127,255,.15) 60%,transparent 70%);
+  background:radial-gradient(circle at 30% 30%,color-mix(in srgb,var(--teal) 42%,transparent),color-mix(in srgb,var(--teal) 20%,transparent) 60%,transparent 72%);
   position:relative;
 }
 .logo-ring::before,.logo-ring::after{
   content:"";position:absolute;inset:0;border-radius:50%;
-  border:1px solid rgba(87,240,201,.35);
+  border:1px solid color-mix(in srgb,var(--teal) 58%,transparent);
   animation:pulseRing 2.6s ease-out infinite;
 }
 .logo-ring::after{animation-delay:1.3s;}
