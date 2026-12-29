@@ -774,6 +774,59 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 /* منع تداخل زر الإعدادات مع شريط الحالة وزر قطع الاتصال */
 #controlScreen .statusbar{padding-inline-start:64px;}
 #controlScreen.expanded-view .statusbar{padding-inline-start:64px;}
+
+/* تعميم مستوى الزجاج على أسطح الواجهة بالكامل */
+:root{
+  --glass-surface-dark:rgba(255,255,255,var(--glass-alpha,.0475));
+  --glass-surface-light:rgba(255,255,255,var(--glass-light-alpha,.575));
+  --glass-surface-border-dark:rgba(255,255,255,var(--glass-border-alpha,.0725));
+  --glass-surface-border-light:rgba(28,43,67,var(--glass-light-border-alpha,.11));
+}
+.field,.icon-btn,.monitor-select,.click-btn,.dock,.sheet,
+.kb-input,.kb-key,.power-item,.hold-btn,.toast,
+.appearance-toggle,.appearance-panel,.settings-dialog,
+.settings-tab,.settings-switch,.settings-info-row,.settings-metric,
+.settings-field select,.settings-field input:not([type=color]),
+.settings-note,.settings-action,.settings-footer,
+#touchpad{
+  background-color:var(--glass-surface-dark) !important;
+  border-color:var(--glass-surface-border-dark) !important;
+  backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%) !important;
+}
+:root[data-theme="light"] .field,
+:root[data-theme="light"] .icon-btn,
+:root[data-theme="light"] .monitor-select,
+:root[data-theme="light"] .click-btn,
+:root[data-theme="light"] .dock,
+:root[data-theme="light"] .sheet,
+:root[data-theme="light"] .kb-input,
+:root[data-theme="light"] .kb-key,
+:root[data-theme="light"] .power-item,
+:root[data-theme="light"] .hold-btn,
+:root[data-theme="light"] .toast,
+:root[data-theme="light"] .appearance-toggle,
+:root[data-theme="light"] .appearance-panel,
+:root[data-theme="light"] .settings-dialog,
+:root[data-theme="light"] .settings-tab,
+:root[data-theme="light"] .settings-switch,
+:root[data-theme="light"] .settings-info-row,
+:root[data-theme="light"] .settings-metric,
+:root[data-theme="light"] .settings-field select,
+:root[data-theme="light"] .settings-field input:not([type=color]),
+:root[data-theme="light"] .settings-note,
+:root[data-theme="light"] .settings-action,
+:root[data-theme="light"] .settings-footer,
+:root[data-theme="light"] #touchpad{
+  background-color:var(--glass-surface-light) !important;
+  border-color:var(--glass-surface-border-light) !important;
+}
+.btn.ghost,.dock-btn{
+  backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%);
+  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%);
+}
+.settings-overlay{backdrop-filter:blur(calc(var(--glass-blur,16px) * .55));-webkit-backdrop-filter:blur(calc(var(--glass-blur,16px) * .55));}
+
 </style>
 </head>
 
