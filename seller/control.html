@@ -775,7 +775,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       </div>
       <label class="remember-row"><input id="keepSignedIn" type="checkbox" checked> تذكرني على هذا الجهاز</label>
       <button class="btn" id="loginBtn">دخول</button>
-      <button class="btn ghost" id="passkeyLoginBtn" type="button">🔐 الدخول بالبصمة أو مفتاح المرور</button>
+      <button class="btn ghost biometric-btn" id="passkeyLoginBtn" type="button"><span class="biometric-icon" aria-hidden="true">🙂</span><span>الدخول بالوجه أو البصمة</span></button>
       <button class="btn ghost" id="goSignupBtn">إنشاء حساب جديد</button>
       <a class="btn ghost" href="https://github.com/mohammed4336/remote_control-1/releases/latest/download/agent.exe" style="display:block;text-decoration:none;text-align:center">⬇ تحميل Agent للويندوز — v1.2.11</a>
     </div>
@@ -846,7 +846,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       </div>
 
       <button class="btn" id="connectPcBtn">اتصال بالجهاز</button>
-      <button class="btn ghost" id="passkeySetupBtn" type="button">🔐 تفعيل البصمة / Face ID / Windows Hello</button>
+      <button class="btn ghost biometric-btn" id="passkeySetupBtn" type="button"><span class="biometric-icon" aria-hidden="true">🙂</span><span>تفعيل الوجه أو البصمة</span></button>
       <button class="btn ghost" id="passkeyDeleteBtn" type="button">حذف مفاتيح المرور المسجلة</button>
       <button class="btn ghost" id="refreshPcBtn">تحديث</button>
       <button class="btn ghost" id="logoutBtn">تسجيل خروج</button>
@@ -1342,6 +1342,10 @@ async function startWebRTCStream(){
   }
 }
 
+
+
+.biometric-btn{display:flex!important;align-items:center;justify-content:center;gap:10px;min-height:50px;white-space:normal;line-height:1.5}
+.biometric-btn .biometric-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:rgba(87,240,201,.12);font-family:system-ui,sans-serif;font-size:23px;line-height:1}
 
 /* Passkeys / WebAuthn */
 function b64urlToBytes(value){
