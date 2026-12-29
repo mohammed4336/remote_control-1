@@ -26,6 +26,7 @@ import time
 from collections import defaultdict
 from urllib.parse import urlparse
 
+import aiohttp
 from aiohttp import web, WSMsgType
 
 import licensedb as ldb
@@ -1627,15 +1628,85 @@ async def health(request):
 # ----------------------------------------------------------------
 
 
-async def download_agent(request):
-    download_url = (
-        "https://github.com/mohammed4336/remote_control-1/"
-        "releases/latest/download/agent.exe"
-    )
+GITHUB_RELEASE_API = "https://api.github.com/repos/mohammed4336/remote_control-1/releases/latest"
+_agent_release_cache = {"expires": 0, "data": None}
 
-    raise web.HTTPFound(
-        location=download_url
-    )
+
+async def _latest_agent_release():
+    now = time.time()
+    cached = _agent_release_cache.get("data")
+    if cached and now < _agent_release_cache.get("expires", 0):
+        return cached
+
+    timeout = aiohttp.ClientTimeout(total=20)
+    headers = {
+        "User-Agent": "Remote-Control-Agent-Release-Proxy",
+        "Accept": "application/vnd.github+json",
+    }
+    async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+        async with session.get(GITHUB_RELEASE_API) as response:
+            if response.status != 200:
+                raise RuntimeError(f"Release service returned HTTP {response.status}")
+            release = await response.json(content_type=None)
+
+    if release.get("draft") or release.get("prerelease"):
+        raise RuntimeError("لا يوجد إصدار رسمي مستقر متاح حاليًا")
+
+    assets = {item.get("name"): item for item in release.get("assets", [])}
+    agent_asset = assets.get("agent.exe")
+    if not agent_asset or not agent_asset.get("browser_download_url"):
+        raise RuntimeError("ملف agent.exe غير موجود في الإصدار الأخير")
+
+    data = {
+        "version": str(release.get("tag_name", "")).lstrip("vV"),
+        "published_at": release.get("published_at"),
+        "download_url": agent_asset["browser_download_url"],
+        "size": agent_asset.get("size"),
+    }
+    if not data["version"]:
+        raise RuntimeError("رقم إصدار الوكيل غير متوفر")
+    _agent_release_cache.update({"expires": now + 300, "data": data})
+    return data
+
+
+async def agent_release_info(request):
+    try:
+        release = await _latest_agent_release()
+        return web.json_response({
+            "ok": True,
+            "version": release["version"],
+            "published_at": release["published_at"],
+            "size": release["size"],
+        }, headers=NO_CACHE)
+    except Exception as exc:
+        return web.json_response({"ok": False, "error": str(exc)}, status=503, headers=NO_CACHE)
+
+
+async def download_agent(request):
+    try:
+        release = await _latest_agent_release()
+        timeout = aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=120)
+        headers = {"User-Agent": "Remote-Control-Agent-Download"}
+        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+            async with session.get(release["download_url"], allow_redirects=True) as upstream:
+                if upstream.status != 200:
+                    raise RuntimeError(f"تعذر تنزيل الملف (HTTP {upstream.status})")
+                response = web.StreamResponse(status=200, headers={
+                    "Content-Type": "application/octet-stream",
+                    "Content-Disposition": 'attachment; filename="agent.exe"',
+                    "Cache-Control": "no-store",
+                })
+                if upstream.headers.get("Content-Length"):
+                    response.headers["Content-Length"] = upstream.headers["Content-Length"]
+                await response.prepare(request)
+                async for chunk in upstream.content.iter_chunked(1024 * 256):
+                    await response.write(chunk)
+                await response.write_eof()
+                return response
+    except Exception as exc:
+        if request.transport is None or request.transport.is_closing():
+            raise
+        return web.json_response({"ok": False, "error": str(exc)}, status=503)
 
 
 
@@ -2185,6 +2256,11 @@ def make_app():
     app.router.add_get(
         "/health",
         health
+    )
+
+    app.router.add_get(
+        "/api/agent/release",
+        agent_release_info
     )
 
     app.router.add_get(
