@@ -12,7 +12,7 @@ on:
       version:
         description: "Release version (must match APP_VERSION in seller/agent.py)"
         required: true
-        default: "1.2.13"
+        default: "1.2.14"
 permissions:
   contents: write
 jobs:
@@ -20,7 +20,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]') }}
     runs-on: windows-latest
     env:
-      RELEASE_VERSION: ${{ inputs.version || '1.2.13' }}
+      RELEASE_VERSION: ${{ inputs.version || '1.2.14' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -69,22 +69,26 @@ jobs:
         run: |
           @'
           from fractions import Fraction
+          import sys
           import av
-          codec = av.CodecContext.create("libx264", "w")
-          codec.width = 640
-          codec.height = 360
-          codec.pix_fmt = "yuv420p"
-          codec.bit_rate = 2000000
-          codec.framerate = Fraction(60, 1)
-          codec.time_base = Fraction(1, 60)
-          codec.options = {"preset": "ultrafast", "tune": "zerolatency", "profile": "baseline", "x264-params": "bframes=0:rc-lookahead=0:sync-lookahead=0"}
+          sys.path.insert(0, "seller")
+          import webrtc_stream
+          if not webrtc_stream._H264_OPTIMIZED:
+              raise RuntimeError("Optimized H.264 patch did not initialize")
+          from aiortc.codecs.h264 import H264Encoder
+          from aiortc.codecs.base import EncoderConfig
+          encoder = H264Encoder()
+          config = EncoderConfig(max_payload_size=1200, target_bitrate=2000000)
+          encoded = 0
           for index in range(3):
               frame = av.VideoFrame(640, 360, "yuv420p")
               frame.pts = index
               frame.time_base = Fraction(1, 60)
-              codec.encode(frame)
-          codec.encode(None)
-          print("LOW-LATENCY H.264 ENCODER OK")
+              payloads, timestamp = encoder.encode(frame, config=config)
+              encoded += len(payloads)
+          if encoded == 0:
+              raise RuntimeError("H.264 encoder produced no RTP payloads")
+          print("LOW-LATENCY H.264 60 FPS ENCODER OK; RTP packets:", encoded)
           '@ | python -
       - name: Build EXE
         shell: pwsh
