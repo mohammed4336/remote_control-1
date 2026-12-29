@@ -951,7 +951,7 @@ async def on_pair_request(ws, ip, msg):
             }
         )
 
-    if over("pair_request", ip, 10, 600):
+    if over("pair_request", ip, 10, 60):
         return await safe_send(
             ws,
             {
