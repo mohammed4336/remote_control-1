@@ -38,6 +38,26 @@
 :root[data-theme="light"]{--bg:#f3f6fb;--bg2:#fff;--panel:rgba(255,255,255,.82);--panel-b:rgba(28,43,67,.13);--text:#172033;--muted:#68758b}
 :root[data-theme="light"] body{background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--teal) 12%,transparent),transparent 60%),var(--bg)}
 :root[data-theme="light"] .glass{box-shadow:0 8px 28px rgba(24,39,65,.06)}
+:root[data-theme="light"] .field,
+:root[data-theme="light"] .appearance-panel,
+:root[data-theme="light"] .kb-input{
+  background:rgba(255,255,255,.92);
+  border-color:rgba(28,43,67,.14);
+  color:var(--text);
+}
+:root[data-theme="light"] .field input,
+:root[data-theme="light"] .kb-input{color:var(--text);}
+:root[data-theme="light"] .field input::placeholder,
+:root[data-theme="light"] input::placeholder{color:#8792a5;opacity:1;}
+:root[data-theme="light"] .monitor-select{
+  background:#fff;color:var(--text);border-color:rgba(28,43,67,.18);
+}
+:root[data-theme="light"] .monitor-select option{background:#fff;color:#172033;}
+:root[data-theme="light"] .icon-btn{background:rgba(255,255,255,.8);}
+:root[data-theme="light"] .appearance-toggle{background:#fff;box-shadow:0 5px 18px rgba(24,39,65,.08);}
+:root[data-theme="light"] #connectScreen .btn.ghost{color:var(--text);}
+:root[data-theme="light"] .remember-row{color:var(--muted);}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
 html,body{height:100%;}
 body{
@@ -66,14 +86,34 @@ body{
 /* شاشة الاتصال */
 #connectScreen{
   flex:1;
+  min-height:0;
+  width:100%;
+  position:relative;
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:22px;
-  padding:28px;
+  gap:18px;
+  padding:76px 22px max(24px, env(safe-area-inset-bottom));
   text-align:center;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
 }
+#connectScreen > .form-stack{flex:0 0 auto;}
+#connectScreen .logo-ring{flex:0 0 auto;}
+#connectScreen .form-stack{max-width:360px;gap:13px;}
+#connectScreen .field{max-width:none;border-radius:15px;padding:13px 15px;}
+#connectScreen .btn{min-height:48px;border-radius:14px;padding:12px 18px;}
+#connectScreen .btn.ghost{background:var(--panel);border:1px solid var(--panel-b);}
+#connectScreen .step{gap:11px;}
+#connectScreen .sub{max-width:340px;}
+@media(max-height:720px){
+  #connectScreen{justify-content:flex-start;gap:13px;padding-top:72px;}
+  #connectScreen .logo-ring{width:64px;height:64px;}
+  #connectScreen h1{font-size:20px;}
+}
+
 .logo-ring{
   width:92px;height:92px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;
@@ -117,7 +157,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 .btn{
   border:none;border-radius:16px;padding:15px 20px;font-family:'Tajawal',sans-serif;
   font-weight:700;font-size:15.5px;cursor:pointer;color:#06110e;
-  background:linear-gradient(135deg,var(--teal),#3fd1b0);
+  background:linear-gradient(135deg,var(--teal),color-mix(in srgb,var(--teal) 72%, #172033));
   box-shadow:0 8px 24px -8px rgba(87,240,201,.55);
   position:relative;overflow:hidden;transition:transform .12s ease;
 }
@@ -293,7 +333,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 }
 .kb-send{
   width:52px;border-radius:14px;
-  background:linear-gradient(135deg,var(--teal),#3fd1b0);
+  background:linear-gradient(135deg,var(--teal),color-mix(in srgb,var(--teal) 72%, #172033));
   border:none;font-size:18px;color:#06110e;
 }
 .kb-specials{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
@@ -692,14 +732,14 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
         <label style="flex:1;min-width:130px">نمط العرض
           <select id="themeChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
-            <option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
+            <option value="system">حسب إعدادات الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
           </select>
         </label>
-        <label style="flex:1;min-width:130px">اختر لونك
+        <label style="flex:1;min-width:130px">اللون الرئيسي
           <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختيار لون الواجهة" style="display:block;width:100%;height:42px;margin-top:5px;padding:4px;border-radius:10px;background:var(--bg2);border:1px solid var(--panel-b);cursor:pointer">
         </label>
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:8px">تُحفظ اختياراتك محليًا، وتُزامن مع حسابك بعد تسجيل الدخول.</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">يُحفظ اختيارك على هذا الجهاز، وتتم مزامنته مع حسابك بعد تسجيل الدخول.</div>
       <div id="appearanceSaveState" style="font-size:11px;color:var(--muted);margin-top:5px" aria-live="polite"></div>
     </div>
   </div>
@@ -707,7 +747,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   <button class="btn ghost" id="installBtn" style="display:none;">📲 ثبّت التطبيق على جوالك</button>
 
   <div>
-    <h1>لوحة التحكم عن بعد</h1>
+    <h1>تحكم بعيد</h1>
     <p class="sub" id="cSub"></p>
   </div>
 
@@ -723,7 +763,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <input id="loginPass" type="password" dir="ltr" autocomplete="current-password" style="text-align:center">
         <button class="password-toggle" id="toggleLoginPass" type="button" aria-label="إظهار كلمة المرور">إظهار</button>
       </div>
-      <label class="remember-row"><input id="keepSignedIn" type="checkbox" checked> ابقني مسجّل الدخول على هذا الجهاز</label>
+      <label class="remember-row"><input id="keepSignedIn" type="checkbox" checked> تذكرني على هذا الجهاز</label>
       <button class="btn" id="loginBtn">دخول</button>
       <button class="btn ghost" id="passkeyLoginBtn" type="button">🔐 الدخول بالبصمة أو مفتاح المرور</button>
       <button class="btn ghost" id="goSignupBtn">إنشاء حساب جديد</button>
@@ -732,11 +772,11 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
     <div class="step" id="stepSignup">
       <div class="field glass">
-        <label>جوالك أو إيميلك (يوصلك عليه رمز التحقق)</label>
-        <input id="sContact" type="text" inputmode="email" placeholder="05xxxxxxxx أو name@email.com" dir="ltr" autocomplete="email" autocapitalize="none" spellcheck="false" style="text-align:center">
+        <label>رقم الجوال أو البريد الإلكتروني</label>
+        <input id="sContact" type="text" inputmode="email" placeholder="05xxxxxxxx أو name@example.com" dir="ltr" autocomplete="email" autocapitalize="none" spellcheck="false" style="text-align:center">
       </div>
       <div class="field glass">
-        <label>رقم سري من 6 أرقام (احتفظ فيه، يُطلب عند الدخول من جوال جديد)</label>
+        <label>رمز أمان من 6 أرقام — ستحتاجه عند تسجيل الدخول من جهاز جديد</label>
         <input id="sSecret" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" dir="ltr" autocomplete="new-password" style="text-align:center;letter-spacing:6px">
       </div>
       <button class="btn" id="sendSignupOtpBtn">إرسال رمز التحقق</button>
@@ -754,11 +794,11 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
     <div class="step" id="stepCreds">
       <div class="field glass">
-        <label>اسم مستخدم (إنجليزي، 3-20، يبدأ بحرف)</label>
+        <label>اسم المستخدم (بالإنجليزية، من 3 إلى 20 حرفًا، ويبدأ بحرف)</label>
         <input id="cUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-align:center">
       </div>
       <div class="field glass">
-        <label>كلمة مرور (8 أحرف أو أكثر) — تستخدمها في الجوال وفي برنامج الكمبيوتر</label>
+        <label>كلمة المرور (8 أحرف على الأقل) — استخدمها في الموقع وبرنامج الكمبيوتر</label>
         <input id="cPass" type="password" dir="ltr" autocomplete="new-password" style="text-align:center">
       </div>
       <button class="btn" id="credsBtn">إنشاء الحساب</button>
@@ -790,7 +830,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
           ١) حمّل البرنامج على الكمبيوتر وشغّله (ما يحتاج بايثون).<br>
           ٢) امسح رمز QR الظاهر في نافذة البرنامج بالجوال مرة واحدة، وبعدها يتم حفظ الربط تلقائيًا.
         </div>
-        <button class="btn ghost" id="dlBtn" type="button" style="margin-bottom:10px;width:100%;display:block">⬇ تحميل برنامج الكمبيوتر — الإصدار v1.2.8</button>
+        <button class="btn ghost" id="dlBtn" type="button" style="margin-bottom:10px;width:100%;display:block">⬇ تحميل برنامج الكمبيوتر — الإصدار v1.2.11</button>
         <input id="pairCode" type="tel" inputmode="numeric" maxlength="9" placeholder="0000-0000" dir="ltr" autocomplete="off" style="width:100%;box-sizing:border-box;text-align:center;letter-spacing:5px;font-size:20px;padding:12px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.05)">
         <button class="btn" id="pairBtn" type="button" style="margin-top:10px;width:100%;display:block">ربط الكمبيوتر</button>
       </div>
