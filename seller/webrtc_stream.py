@@ -28,11 +28,11 @@ except Exception as _dxcam_import_error:
 
 
 class DesktopVideoTrack(VideoStreamTrack):
-    def __init__(self, monitor_index=0, fps=30, width=1280, monitor_rect=None):
+    def __init__(self, monitor_index=0, fps=60, width=1920, monitor_rect=None):
         super().__init__()
         self.monitor_index = max(0, int(monitor_index))
         self.fps = max(5, min(60, int(fps)))
-        self.width = max(640, min(1600, int(width)))
+        self.width = max(640, min(1920, int(width)))
         self.monitor_rect = monitor_rect
         self.camera = None
         self._dxcam = False
@@ -155,7 +155,7 @@ class DesktopVideoTrack(VideoStreamTrack):
         super().stop()
 
 
-async def answer_offer(sdp, sdp_type, monitor_index=0, fps=30, width=1280, monitor_rect=None, ice_servers=None):
+async def answer_offer(sdp, sdp_type, monitor_index=0, fps=60, width=1920, monitor_rect=None, ice_servers=None):
     """Create an aiortc peer and return (peer, track, answer SDP)."""
     configured = []
     for item in (ice_servers or []):
