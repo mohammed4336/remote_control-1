@@ -3504,7 +3504,8 @@ async function startAudio(){
     audioWatchdogTimer = setTimeout(()=>{
       if(audioEnabled && !lastAudioFrameAt) showToast('لم يصل صوت من الكمبيوتر. تحقق من جهاز الإخراج في ويندوز.');
     },6000);
-    nextAudioTime = audioContext.currentTime + 0.08;
+    // Keep a short jitter buffer so small network/OS scheduling delays do not become gaps.
+    nextAudioTime = audioContext.currentTime + 0.16;
 
     send({type:'audio_stream',on:true});
 
@@ -3583,12 +3584,15 @@ function playAudioFrame(msg){
 
     const now = audioContext.currentTime;
 
-    if(nextAudioTime < now){
-      nextAudioTime = now + 0.06;
+    // Maintain a 160 ms playback cushion. If packets arrive late, rebuild the
+    // cushion instead of starting immediately and exposing every timing jitter.
+    if(nextAudioTime < now + 0.025){
+      nextAudioTime = now + 0.16;
     }
 
-    if(nextAudioTime - now > 0.5){
-      nextAudioTime = now + 0.06;
+    // Prevent latency from growing without bound after a network stall.
+    if(nextAudioTime - now > 0.8){
+      nextAudioTime = now + 0.16;
     }
 
     source.start(nextAudioTime);
