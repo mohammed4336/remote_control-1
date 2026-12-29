@@ -33,7 +33,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.15"
+APP_VERSION = "1.2.16"
 
 
 # =========================================================
