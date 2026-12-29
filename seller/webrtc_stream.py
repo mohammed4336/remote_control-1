@@ -22,7 +22,7 @@ log = logging.getLogger("remote-control.webrtc")
 
 
 def _enable_low_latency_h264():
-    """Use a fast, low-delay 60 FPS H.264 profile with aiortc/PyAV."""
+    """Prefer NVIDIA NVENC hardware H.264; fall back to zero-latency libx264."""
     try:
         from aiortc.codecs import h264 as h264_codec
         h264_codec.MAX_FRAME_RATE = 60
@@ -35,38 +35,87 @@ def _enable_low_latency_h264():
             ):
                 self.reset()
 
-            if force_keyframe:
-                frame.pict_type = __import__("av").video.frame.PictureType.I
-            else:
-                frame.pict_type = __import__("av").video.frame.PictureType.NONE
+            av = __import__("av")
+            frame.pict_type = (
+                av.video.frame.PictureType.I
+                if force_keyframe
+                else av.video.frame.PictureType.NONE
+            )
 
             if self.codec is None:
                 from fractions import Fraction
-                import av
-                self.codec = av.CodecContext.create("libx264", "w")
-                self.codec.width = frame.width
-                self.codec.height = frame.height
-                self.codec.bit_rate = target_bitrate
-                self.codec.pix_fmt = "yuv420p"
-                self.codec.framerate = Fraction(60, 1)
-                self.codec.time_base = Fraction(1, 60)
-                self.codec.gop_size = 120
-                self.codec.options = {
-                    "preset": "ultrafast",
-                    "tune": "zerolatency",
-                    "profile": "baseline",
-                    "level": "40",
-                    "x264-params": "bframes=0:rc-lookahead=0:sync-lookahead=0:scenecut=0:keyint=120:min-keyint=60",
+
+                common = {
+                    "width": frame.width,
+                    "height": frame.height,
+                    "bit_rate": target_bitrate,
+                    "pix_fmt": "yuv420p",
+                    "framerate": Fraction(60, 1),
+                    "time_base": Fraction(1, 60),
+                    "gop_size": 120,
+                    "profile": "Baseline",
                 }
-                self.codec.profile = "Baseline"
+                candidates = (
+                    (
+                        "h264_nvenc",
+                        {
+                            "preset": "p1",
+                            "tune": "ull",
+                            "rc": "cbr",
+                            "zerolatency": "1",
+                            "delay": "0",
+                            "bf": "0",
+                            "rc-lookahead": "0",
+                            "spatial_aq": "0",
+                            "temporal_aq": "0",
+                            "gpu": "0",
+                        },
+                    ),
+                    (
+                        "libx264",
+                        {
+                            "preset": "ultrafast",
+                            "tune": "zerolatency",
+                            "profile": "baseline",
+                            "level": "40",
+                            "x264-params": "bframes=0:rc-lookahead=0:sync-lookahead=0:scenecut=0:keyint=120:min-keyint=60",
+                        },
+                    ),
+                )
+                last_error = None
+                for codec_name, options in candidates:
+                    try:
+                        codec = av.CodecContext.create(codec_name, "w")
+                        codec.width = common["width"]
+                        codec.height = common["height"]
+                        codec.bit_rate = common["bit_rate"]
+                        codec.pix_fmt = common["pix_fmt"]
+                        codec.framerate = common["framerate"]
+                        codec.time_base = common["time_base"]
+                        codec.gop_size = common["gop_size"]
+                        codec.profile = common["profile"]
+                        codec.options = options
+                        codec.open()
+                        self.codec = codec
+                        self._remote_encoder_name = codec_name
+                        log.info(
+                            "Active H.264 encoder: %s (%dx%d, 60 FPS target, low latency)",
+                            codec_name, frame.width, frame.height,
+                        )
+                        break
+                    except Exception as exc:
+                        last_error = exc
+                        log.warning("H.264 encoder %s unavailable: %s", codec_name, exc)
+                if self.codec is None:
+                    raise RuntimeError(f"No usable H.264 encoder: {last_error}")
 
             encoded = b"".join(bytes(packet) for packet in self.codec.encode(frame))
             if encoded:
                 yield from self._split_bitstream(encoded)
 
         h264_codec.H264Encoder._encode_frame = encode_frame
-        h264_codec.clamp_bitrate = lambda bitrate: max(750_000, min(int(bitrate or 5_000_000), 8_000_000))
-        log.info("Low-latency H.264 encoder enabled: ultrafast, zero-latency, 60 FPS, 0 B-frames")
+        h264_codec.clamp_bitrate = lambda bitrate: max(2_000_000, min(int(bitrate or 8_000_000), 16_000_000))
+        log.info("H.264 encoder policy loaded: NVIDIA NVENC first, libx264 fallback, 60 FPS")
         return True
     except Exception:
         log.exception("Could not enable optimized H.264 encoder; using aiortc defaults")
