@@ -769,24 +769,29 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 @media(max-width:520px){.settings-overlay{padding:0;align-items:flex-end}.settings-dialog{max-height:94dvh;border-radius:22px 22px 0 0}.settings-header{padding:15px}.settings-content{padding:15px}.settings-tabs{padding:10px}.settings-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
 
 
-/* منع تداخل زر الإعدادات مع أزرار شريط الحالة على الجوال.
-   في RTL يكون زر الإعدادات عند inline-end (الجهة اليسرى)، لذا نحجز المساحة في الجهة نفسها. */
-#settingsOpenBtn{z-index:130;}
-#controlScreen .statusbar{padding-inline-end:64px;}
-#controlScreen.expanded-view .statusbar{padding-inline-end:64px;}
+/* زر الإعدادات جزء من شريط الحالة نفسه؛ يمنع تداخله مع أي زر على الجوال */
+#controlScreen .statusbar #settingsOpenBtn{
+  position:static !important;
+  inset:auto !important;
+  z-index:6;
+  width:34px;
+  min-width:34px;
+  height:34px;
+  flex:0 0 34px;
+  margin:0;
+  border-radius:12px;
+  font-size:16px;
+}
 @media(max-width:520px){
-  #settingsOpenBtn{
-    top:max(10px,env(safe-area-inset-top));
-    inset-inline-end:10px;
-    width:40px;
-    height:40px;
-  }
-  #controlScreen .statusbar,
-  #controlScreen.expanded-view .statusbar{
-    padding-inline-end:58px;
+  #controlScreen .statusbar{gap:6px;padding:8px;}
+  #controlScreen .statusbar .status-left{flex:1 1 auto;min-width:0;}
+  #controlScreen .statusbar .monitor-select{min-width:72px;max-width:94px;flex:0 1 94px;}
+  #controlScreen .statusbar #fullscreenBtn,
+  #controlScreen .statusbar #disconnectBtn,
+  #controlScreen .statusbar #settingsOpenBtn{
+    width:32px;min-width:32px;height:32px;flex-basis:32px;
   }
 }
-
 /* تحكم بالشفافية فقط: بدون تمويه أو انعكاسات زجاجية */
 :root{
   --glass-surface-dark:rgba(255,255,255,var(--glass-alpha,.22));
@@ -1528,7 +1533,7 @@ textarea::placeholder,
 
 <body>
 
-<button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="فتح الإعدادات" style="position:fixed;top:max(14px,env(safe-area-inset-top));inset-inline-end:14px;z-index:120;width:44px;height:44px;border-radius:14px;font-size:20px;background:var(--bg2);box-shadow:0 6px 22px rgba(0,0,0,.2)">⚙️</button>
+
   <div class="appearance-menu" style="display:none" id="appearanceMenu">
     <button type="button" id="appearanceToggle" class="appearance-toggle" aria-expanded="false" aria-controls="appearanceSettings"><span aria-hidden="true">⚙</span><span>إعدادات المظهر</span></button>
     <section class="appearance-panel" id="appearanceSettings" aria-label="إعدادات المظهر" hidden>
@@ -1680,6 +1685,7 @@ textarea::placeholder,
 
     <button class="icon-btn fullscreen-btn" id="fullscreenBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
     <button class="icon-btn" id="disconnectBtn" title="قطع الاتصال">⏻</button>
+    <button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="فتح الإعدادات">⚙️</button>
   </div>
 
   <div id="extraTools" class="glass" style="display:flex;gap:7px;flex-wrap:wrap;padding:8px;border-radius:14px;align-items:center">
@@ -2794,6 +2800,13 @@ function onMessage(ev){
     if(msg.error){showToast('فشل التقاط الشاشة');}
     else {const a=document.createElement('a');a.href='data:image/jpeg;base64,'+msg.data;a.download='remote-screen-'+Date.now()+'.jpg';a.click();showToast('تم حفظ لقطة الشاشة');}
 
+  }else if(t==='audio_status'){
+    if(msg.status==='ready'){
+      showToast('الصوت متصل عبر '+String(msg.device||'جهاز الإخراج'));
+    }else if(msg.status==='error'){
+      showToast('تعذر التقاط صوت الكمبيوتر: '+String(msg.error||'تحقق من جهاز الإخراج'));
+    }
+
   }else if(t==='audio_frame'){
     playAudioFrame(msg);
 
@@ -2895,7 +2908,9 @@ async function checkAgentRelease(){
     const response=await fetch('/api/agent/release',{cache:'no-store',headers:{'Accept':'application/json'}});
     const data=await response.json();
     if(!response.ok||!data.ok)throw new Error(data.error||'تعذر جلب معلومات الإصدار');
-    version.textContent=data.version||'غير معروف';
+    const latestVersion=data.version||'غير معروف';
+    version.textContent=latestVersion;
+    if($('dlBtn'))$('dlBtn').textContent='⬇ تحميل برنامج الكمبيوتر — الإصدار v'+latestVersion;
     state.textContent=data.available?'يتوفر إصدار للتنزيل':'أحدث إصدار متاح';
     note.textContent=data.published_at?'تاريخ النشر: '+new Date(data.published_at).toLocaleString('ar-SA')+' — التنزيل يتم من خلال الموقع.':'تم التحقق من آخر إصدار بنجاح.';
     $('agentDownloadBtn').style.display='flex';
@@ -2908,6 +2923,7 @@ async function checkAgentRelease(){
 }
 $('agentCheckUpdateBtn').addEventListener('click',checkAgentRelease);
 document.querySelector('[data-settings-tab="agent"]').addEventListener('click',checkAgentRelease);
+checkAgentRelease();
 
 setInterval(()=>{if($('settingsOverlay').classList.contains('show'))updateSettingsDiagnostics();},1000);
 
@@ -3121,7 +3137,7 @@ $('pairCode').addEventListener('input',()=>{
 });
 
 $('dlBtn').addEventListener('click',()=>{
-  location.href = 'https://github.com/mohammed4336/remote_control-1/releases/latest/download/agent.exe';
+  location.href = '/download/agent.exe';
 });
 
 $('pairBtn').addEventListener('click',()=>{
@@ -3429,6 +3445,8 @@ let audioContext = null;
 let audioGainNode = null;
 let nextAudioTime = 0;
 let audioSources = new Set();
+let lastAudioFrameAt = 0;
+let audioWatchdogTimer = null;
 
 async function startAudio(){
   try{
@@ -3447,6 +3465,11 @@ async function startAudio(){
     await audioContext.resume();
 
     audioEnabled = true;
+    lastAudioFrameAt = 0;
+    clearTimeout(audioWatchdogTimer);
+    audioWatchdogTimer = setTimeout(()=>{
+      if(audioEnabled && !lastAudioFrameAt) showToast('لم يصل صوت من الكمبيوتر. تحقق من جهاز الإخراج في ويندوز.');
+    },6000);
     nextAudioTime = audioContext.currentTime + 0.08;
 
     send({type:'audio_stream',on:true});
@@ -3454,7 +3477,7 @@ async function startAudio(){
     $('audioToggleLbl').textContent = 'إيقاف الصوت';
     $('audioToggleBtn').querySelector('.ic').textContent = '🔊';
 
-    showToast('تم تشغيل الصوت المباشر');
+    showToast('جاري الاتصال بصوت الكمبيوتر…');
   }catch(e){
     showToast('تعذر تشغيل الصوت');
   }
@@ -3462,6 +3485,9 @@ async function startAudio(){
 
 function stopAudio(){
   audioEnabled = false;
+  clearTimeout(audioWatchdogTimer);
+  audioWatchdogTimer = null;
+  lastAudioFrameAt = 0;
 
   send({type:'audio_stream',on:false});
 
@@ -3490,6 +3516,9 @@ function playAudioFrame(msg){
   }
 
   try{
+    lastAudioFrameAt = Date.now();
+    clearTimeout(audioWatchdogTimer);
+    audioWatchdogTimer = null;
     const binary = atob(msg.data);
     const samples = new Int16Array(binary.length / 2);
 
