@@ -167,6 +167,9 @@ class DesktopVideoTrack(VideoStreamTrack):
         self._frame_index = 0
         self._fps_window_started = 0.0
         self._fps_window_frames = 0
+        self._capture_window_started = 0.0
+        self._capture_window_frames = 0
+        self._capture_window_ms = 0.0
 
     def _start_camera(self):
         try:
@@ -220,8 +223,28 @@ class DesktopVideoTrack(VideoStreamTrack):
         # Resize only once. The old path downscaled wide monitors here and
         # then resized/letterboxed again in _fit_1080p, wasting CPU every frame.
         # Always deliver a 1920x1080 frame while preserving the source aspect. 
+        fit_started = time.perf_counter()
         frame = self._fit_1080p(frame)
+        capture_elapsed = time.perf_counter() - fit_started
         self._last_capture = time.monotonic()
+
+        # Separate capture/resize timing from encoder timing so the real
+        # bottleneck is visible in the Agent log instead of guessing at FPS.
+        if not self._capture_window_started:
+            self._capture_window_started = time.monotonic()
+        self._capture_window_frames += 1
+        self._capture_window_ms += capture_elapsed * 1000
+        window_elapsed = time.monotonic() - self._capture_window_started
+        if window_elapsed >= 5.0:
+            log.info(
+                "Capture performance: %s %.1f FPS, frame processing %.1f ms average",
+                "DXcam" if self._dxcam else "ImageGrab",
+                self._capture_window_frames / max(0.001, window_elapsed),
+                self._capture_window_ms / max(1, self._capture_window_frames),
+            )
+            self._capture_window_started = time.monotonic()
+            self._capture_window_frames = 0
+            self._capture_window_ms = 0.0
         return np.ascontiguousarray(frame, dtype=np.uint8)
 
     @staticmethod
@@ -247,49 +270,59 @@ class DesktopVideoTrack(VideoStreamTrack):
         return output
 
     def _draw_cursor(self, frame):
-        if not self.monitor_rect:
-            return frame
+        """Overlay a high-contrast cursor, even when monitor bounds are unavailable."""
         try:
             point = wintypes.POINT()
-            ctypes.windll.user32.GetCursorPos(ctypes.byref(point))
-            left, top, right, bottom = self.monitor_rect
-            x = point.x - left
-            y = point.y - top
-            if not (0 <= x < right - left and 0 <= y < bottom - top):
+            if not ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
                 return frame
+
+            if self.monitor_rect:
+                left, top, right, bottom = self.monitor_rect
+            else:
+                # Use the full virtual desktop as a safe fallback instead of
+                # silently omitting the cursor when monitor enumeration fails.
+                user32 = ctypes.windll.user32
+                left = user32.GetSystemMetrics(76)  # SM_XVIRTUALSCREEN
+                top = user32.GetSystemMetrics(77)   # SM_YVIRTUALSCREEN
+                right = left + user32.GetSystemMetrics(78)
+                bottom = top + user32.GetSystemMetrics(79)
+
             source_w = max(1, right - left)
             source_h = max(1, bottom - top)
+            cursor_x = point.x - left
+            cursor_y = point.y - top
+            if not (0 <= cursor_x < source_w and 0 <= cursor_y < source_h):
+                return frame
+
             scale = min(frame.shape[1] / source_w, frame.shape[0] / source_h)
             offset_x = (frame.shape[1] - source_w * scale) / 2
             offset_y = (frame.shape[0] - source_h * scale) / 2
-            x = int((x * scale) + offset_x)
-            y = int((y * scale) + offset_y)
-            points = np.asarray([
-                (x, y), (x, y + 16), (x + 4, y + 12),
-                (x + 8, y + 20), (x + 11, y + 18),
-                (x + 7, y + 11), (x + 13, y + 11)
-            ], dtype=np.int32)
-            x0 = max(0, int(points[:, 0].min()))
-            y0 = max(0, int(points[:, 1].min()))
-            x1 = min(frame.shape[1] - 1, int(points[:, 0].max()))
-            y1 = min(frame.shape[0] - 1, int(points[:, 1].max()))
+            x = int(cursor_x * scale + offset_x)
+            y = int(cursor_y * scale + offset_y)
+
+            # Draw only a tiny cropped region to avoid copying the full 1080p frame.
+            points = [
+                (x, y), (x, y + 17), (x + 4, y + 13),
+                (x + 8, y + 21), (x + 11, y + 19),
+                (x + 7, y + 12), (x + 14, y + 12)
+            ]
+            x0 = max(0, min(p[0] for p in points))
+            y0 = max(0, min(p[1] for p in points))
+            x1 = min(frame.shape[1] - 1, max(p[0] for p in points))
+            y1 = min(frame.shape[0] - 1, max(p[1] for p in points))
             if x0 > x1 or y0 > y1:
                 return frame
-            yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
-            inside = np.zeros(xx.shape, dtype=bool)
-            j = len(points) - 1
-            for i in range(len(points)):
-                xi, yi = points[i]
-                xj, yj = points[j]
-                crosses = ((yi > yy) != (yj > yy)) & (
-                    xx < (xj - xi) * (yy - yi) / ((yj - yi) or 1) + xi
-                )
-                inside ^= crosses
-                j = i
-            region = frame[y0:y1 + 1, x0:x1 + 1]
-            region[inside] = (255, 255, 255)
+
+            from PIL import Image, ImageDraw
+            crop = Image.fromarray(frame[y0:y1 + 1, x0:x1 + 1])
+            local_points = [(px - x0, py - y0) for px, py in points]
+            ImageDraw.Draw(crop).polygon(
+                local_points, fill=(255, 255, 255), outline=(0, 0, 0), width=1
+            )
+            frame[y0:y1 + 1, x0:x1 + 1] = np.asarray(crop, dtype=np.uint8)
             return frame
-        except Exception:
+        except Exception as exc:
+            log.debug("Cursor overlay skipped: %s", exc)
             return frame
 
     async def recv(self):
