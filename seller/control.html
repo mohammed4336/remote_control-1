@@ -1002,15 +1002,15 @@ button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{
 :root[data-theme="light"] .sheet-handle{background:rgba(35,52,78,.22);}
 :root[data-theme="light"] .monitor-select option{background:#fff;color:var(--text);}
 
-/* حقول الإدخال بنفس لوحة ألوان الثيم بدل الرمادي الافتراضي */
+/* حقول الإدخال بنفس هوية أزرار التسجيل، بلمسة زجاجية أخف */
 :root{
-  --input-bg:rgba(255,255,255,.055);
-  --input-border:rgba(255,255,255,.12);
+  --input-bg:rgba(255,255,255,.075);
+  --input-border:rgba(87,240,201,.24);
   --input-placeholder:#8a93a6;
 }
 :root[data-theme="light"]{
-  --input-bg:rgba(255,255,255,.72);
-  --input-border:rgba(38,55,82,.16);
+  --input-bg:rgba(255,255,255,.52);
+  --input-border:rgba(38,55,82,.15);
   --input-placeholder:#758198;
 }
 .field,
@@ -1023,6 +1023,28 @@ select{
   border-color:var(--input-border);
   color:var(--text);
 }
+.field{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--teal) 11%,transparent),
+    color-mix(in srgb,var(--violet) 8%,transparent)) !important;
+  border:1px solid color-mix(in srgb,var(--teal) 30%,var(--input-border)) !important;
+  box-shadow:0 7px 22px rgba(0,0,0,.07),inset 0 1px 0 rgba(255,255,255,.07);
+  backdrop-filter:blur(18px) saturate(1.35);
+  -webkit-backdrop-filter:blur(18px) saturate(1.35);
+}
+.field input{
+  background:transparent !important;
+  border:0 !important;
+  box-shadow:none !important;
+  color:var(--text) !important;
+}
+:root[data-theme="light"] .field{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--teal) 13%,rgba(255,255,255,.42)),
+    color-mix(in srgb,var(--violet) 10%,rgba(255,255,255,.42))) !important;
+  border-color:rgba(38,55,82,.14) !important;
+  box-shadow:0 7px 22px rgba(35,52,78,.055),inset 0 1px 0 rgba(255,255,255,.5);
+}
 .field:focus-within,
 .kb-input:focus,
 .appearance-option select:focus,
@@ -1033,13 +1055,16 @@ select:focus{
   box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 12%,transparent);
   outline:none;
 }
+.field:focus-within{
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 13%,transparent),0 7px 22px rgba(0,0,0,.07);
+}
 input::placeholder,
 textarea::placeholder,
 .field input::placeholder{
   color:var(--input-placeholder);
   opacity:1;
 }
-:root[data-theme="light"] .field,
+:root[data-theme="light"] .field input{background:transparent !important;color:var(--text) !important;}
 :root[data-theme="light"] .kb-input,
 :root[data-theme="light"] .appearance-option select,
 :root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
