@@ -770,7 +770,15 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
 
 /* زر الإعدادات جزء من شريط الحالة نفسه؛ يمنع تداخله مع أي زر على الجوال */
-#controlScreen .statusbar #settingsOpenBtn{
+#controlScreen .statusbar .status-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:6px;
+  flex:0 0 auto;
+  position:static;
+}
+#controlScreen .statusbar .status-actions .icon-btn{
   position:static !important;
   inset:auto !important;
   z-index:6;
@@ -782,13 +790,22 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   border-radius:12px;
   font-size:16px;
 }
+#controlScreen.expanded-view:not(.controls-visible) .status-actions{
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+#controlScreen.expanded-view.controls-visible .status-actions{
+  opacity:1;
+  visibility:visible;
+  pointer-events:auto;
+}
 @media(max-width:520px){
   #controlScreen .statusbar{gap:6px;padding:8px;}
   #controlScreen .statusbar .status-left{flex:1 1 auto;min-width:0;}
   #controlScreen .statusbar .monitor-select{min-width:72px;max-width:94px;flex:0 1 94px;}
-  #controlScreen .statusbar #fullscreenBtn,
-  #controlScreen .statusbar #disconnectBtn,
-  #controlScreen .statusbar #settingsOpenBtn{
+  #controlScreen .statusbar .status-actions{gap:4px;}
+  #controlScreen .statusbar .status-actions .icon-btn{
     width:32px;min-width:32px;height:32px;flex-basis:32px;
   }
 }
@@ -1683,9 +1700,11 @@ textarea::placeholder,
       <option value="">جاري تحميل الشاشات</option>
     </select>
 
-    <button class="icon-btn fullscreen-btn" id="fullscreenBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
-    <button class="icon-btn" id="disconnectBtn" title="قطع الاتصال">⏻</button>
-    <button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="فتح الإعدادات">⚙️</button>
+    <div class="status-actions" role="group" aria-label="أزرار الشاشة">
+      <button class="icon-btn fullscreen-btn" id="fullscreenBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
+      <button class="icon-btn" id="disconnectBtn" title="قطع الاتصال">⏻</button>
+      <button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="فتح الإعدادات">⚙️</button>
+    </div>
   </div>
 
   <div id="extraTools" class="glass" style="display:flex;gap:7px;flex-wrap:wrap;padding:8px;border-radius:14px;align-items:center">
@@ -2721,6 +2740,9 @@ function onMessage(ev){
       // إذا تعذر WebRTC، fallbackToLegacyStream يشغل وضع التوافق تلقائياً.
       startWebRTCStream();
 
+      // ابدأ استقبال صوت الكمبيوتر تلقائيًا بعد نجاح الاتصال.
+      startAudio();
+
       /* طلب قائمة الشاشات بعد نجاح الاتصال */
       requestMonitors();
 
@@ -3152,6 +3174,7 @@ $('pairBtn').addEventListener('click',()=>{
 });
 
 $('connectPcBtn').addEventListener('click',()=>{
+  primeAudioPlayback();
   go('connectPcBtn',{type:'connect_pc'});
 });
 
@@ -3447,6 +3470,15 @@ let nextAudioTime = 0;
 let audioSources = new Set();
 let lastAudioFrameAt = 0;
 let audioWatchdogTimer = null;
+
+function primeAudioPlayback(){
+  try{
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if(!AudioCtx) return;
+    if(!audioContext) audioContext = new AudioCtx();
+    if(audioContext.state === 'suspended') audioContext.resume().catch(()=>{});
+  }catch(e){}
+}
 
 async function startAudio(){
   try{
