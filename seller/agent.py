@@ -5,6 +5,7 @@ Windows Agent - Multi Monitor + Automatic Audio + Licensing
 """
 
 import asyncio
+import concurrent.futures
 import base64
 import ctypes
 import io
@@ -33,9 +34,10 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.21"  # Smooth high-quality buffered audio streaming
-# v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
+APP_VERSION = "1.2.22"  # Persistent WASAPI capture and smoother buffered playback
+# v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
+# v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
 # v1.2.19: automatically capture and mix audio from all available Windows output devices.
 # v1.2.17 DXcam NumPy processor fix.
 
@@ -90,6 +92,9 @@ DEFAULT_RELAY = "https://remote-control-by-akira.onrender.com"
 
 streaming = {"on": False}
 audio_streaming = {"on": False}
+# A single dedicated thread keeps the WASAPI recorder alive between audio frames.
+_AUDIO_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="AudioCapture")
+_AUDIO_THREAD_STATE = threading.local()
 selected_monitor = {"index": 0}
 stream_settings = {"width": 1920, "quality": 85, "fps": 60}
 
@@ -682,7 +687,10 @@ def _enumerate_loopback_devices():
              or "game" in str(speaker.name).casefold())
     ]
 
-    candidates = preferred + ([default_speaker] if default_speaker else []) + speakers
+    # Capture the Windows default playback endpoint first: it is the device
+    # users actually hear. Avoid opening every virtual/unused endpoint, since
+    # waiting for the slowest loopback stream can create gaps in the mix.
+    candidates = ([default_speaker] if default_speaker else []) + preferred + speakers
     devices = []
     seen = set()
 
@@ -702,7 +710,10 @@ def _enumerate_loopback_devices():
                 include_loopback=True
             )
             devices.append((loopback, name))
-            print("[AUDIO] Loopback available:", name, flush=True)
+            print("[AUDIO] Loopback selected:", name, flush=True)
+            # One primary endpoint provides continuous playback without mixing
+            # unrelated virtual devices or waiting for their capture callbacks.
+            return devices
         except Exception as exc:
             errors.append(name + ": " + str(exc))
             print("[AUDIO] Loopback unavailable:", name, str(exc)[:160], flush=True)
@@ -722,11 +733,40 @@ def get_loopback_devices():
 
 
 def _record_loopback(microphone, sample_rate, frame_samples):
-    return _run_with_windows_com(
-        microphone.record,
-        samplerate=sample_rate,
-        numframes=frame_samples
-    )
+    """
+    Record from a persistent SoundCard recorder. Calling microphone.record()
+    for every 40 ms packet repeatedly opens/closes WASAPI and can introduce
+    audible gaps. This function always runs on the dedicated audio thread.
+    """
+    state = _AUDIO_THREAD_STATE
+    ole32 = ctypes.windll.ole32
+
+    # Keep COM initialized for the lifetime of this dedicated worker thread.
+    if not getattr(state, "com_initialized", False):
+        ole32.CoInitialize.argtypes = [ctypes.c_void_p]
+        ole32.CoInitialize.restype = ctypes.c_long
+        ole32.CoUninitialize.argtypes = []
+        ole32.CoUninitialize.restype = None
+        hr = ole32.CoInitialize(None)
+        unsigned_hr = hr & 0xFFFFFFFF
+        if unsigned_hr not in (0x00000000, 0x00000001, 0x80010106):
+            raise OSError("Windows COM initialization failed: 0x%08X" % unsigned_hr)
+        state.com_initialized = True
+
+    recorder = getattr(state, "recorder", None)
+    if recorder is None or getattr(state, "microphone", None) is not microphone:
+        if recorder is not None:
+            try:
+                recorder.__exit__(None, None, None)
+            except Exception:
+                pass
+        recorder = microphone.recorder(samplerate=sample_rate)
+        recorder.__enter__()
+        state.microphone = microphone
+        state.recorder = recorder
+        print("[AUDIO] Persistent WASAPI recorder opened", flush=True)
+
+    return recorder.record(numframes=frame_samples)
 
 
 # =========================================================
@@ -741,7 +781,7 @@ async def audio_sender(ws):
     last_error = None
 
     print("[AUDIO] Automatic multi-output audio detection started", flush=True)
-    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms frames", flush=True)
+    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms frames; persistent capture", flush=True)
 
     while not ws.closed:
         if not audio_streaming["on"]:
@@ -775,8 +815,10 @@ async def audio_sender(ws):
                 await asyncio.sleep(0.5)
                 continue
 
+            loop = asyncio.get_running_loop()
             results = await asyncio.gather(*[
-                asyncio.to_thread(
+                loop.run_in_executor(
+                    _AUDIO_EXECUTOR,
                     _record_loopback,
                     microphone,
                     sample_rate,
