@@ -175,6 +175,7 @@ class DesktopVideoTrack(VideoStreamTrack):
             self.camera = _dxcam.create(
                 output_idx=self.monitor_index,
                 output_color="RGB",
+                processor_backend="numpy",
             )
             self.camera.start(target_fps=self.fps, video_mode=True)
             self._dxcam = True
