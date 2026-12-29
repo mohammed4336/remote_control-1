@@ -900,6 +900,7 @@ def show_pair_code(code, ttl, pair_url=""):
 
 def show_pairing_from_tray(icon=None, item=None):
     """Open the current pairing QR, waiting briefly for the async server response if needed."""
+    # The tray menu can be clicked before the first WebSocket pair_code arrives.
     data = dict(PAIRING_DATA)
     if (
         data.get("code")
