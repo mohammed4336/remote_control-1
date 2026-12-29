@@ -1438,8 +1438,27 @@ textarea::placeholder,
 }
 
 
-/* Transparency slider: apply the selected opacity to surfaces that previously had fixed backgrounds. */
-.settings-dialog.glass,
+/* Live transparency control: no fixed-opacity settings surfaces */
+#settingsOverlay .settings-dialog,
+#settingsOverlay .settings-header,
+#settingsOverlay .settings-content,
+#settingsOverlay .settings-tabs,
+#settingsOverlay .settings-page,
+#settingsOverlay .settings-footer,
+#settingsOverlay .settings-sidebar,
+#settingsOverlay .settings-main,
+#settingsOverlay .settings-nav,
+#settingsOverlay .settings-card,
+#settingsOverlay .settings-tab,
+#settingsOverlay .settings-switch,
+#settingsOverlay .settings-info-row,
+#settingsOverlay .settings-metric,
+#settingsOverlay .settings-note,
+#settingsOverlay .settings-action,
+#settingsOverlay .settings-field select,
+#settingsOverlay .settings-field input:not([type="range"]),
+#settingsOverlay .settings-field textarea,
+#settingsOverlay button.icon-btn,
 .appearance-panel,
 .sheet,
 .power-item,
@@ -1449,11 +1468,32 @@ textarea::placeholder,
 .kb-input,
 .appearance-toggle,
 .btn.ghost,
-.icon-btn {
+.icon-btn,
+.field.glass {
+  background: color-mix(in srgb, var(--bg2) var(--glass-opacity-percent, 74%), transparent) !important;
   background-color: color-mix(in srgb, var(--bg2) var(--glass-opacity-percent, 74%), transparent) !important;
   transition: background-color .2s ease, border-color .2s ease !important;
 }
-:root[data-theme="light"] .settings-dialog.glass,
+:root[data-theme="light"] #settingsOverlay .settings-dialog,
+:root[data-theme="light"] #settingsOverlay .settings-header,
+:root[data-theme="light"] #settingsOverlay .settings-content,
+:root[data-theme="light"] #settingsOverlay .settings-tabs,
+:root[data-theme="light"] #settingsOverlay .settings-page,
+:root[data-theme="light"] #settingsOverlay .settings-footer,
+:root[data-theme="light"] #settingsOverlay .settings-sidebar,
+:root[data-theme="light"] #settingsOverlay .settings-main,
+:root[data-theme="light"] #settingsOverlay .settings-nav,
+:root[data-theme="light"] #settingsOverlay .settings-card,
+:root[data-theme="light"] #settingsOverlay .settings-tab,
+:root[data-theme="light"] #settingsOverlay .settings-switch,
+:root[data-theme="light"] #settingsOverlay .settings-info-row,
+:root[data-theme="light"] #settingsOverlay .settings-metric,
+:root[data-theme="light"] #settingsOverlay .settings-note,
+:root[data-theme="light"] #settingsOverlay .settings-action,
+:root[data-theme="light"] #settingsOverlay .settings-field select,
+:root[data-theme="light"] #settingsOverlay .settings-field input:not([type="range"]),
+:root[data-theme="light"] #settingsOverlay .settings-field textarea,
+:root[data-theme="light"] #settingsOverlay button.icon-btn,
 :root[data-theme="light"] .appearance-panel,
 :root[data-theme="light"] .sheet,
 :root[data-theme="light"] .power-item,
@@ -1463,7 +1503,9 @@ textarea::placeholder,
 :root[data-theme="light"] .kb-input,
 :root[data-theme="light"] .appearance-toggle,
 :root[data-theme="light"] .btn.ghost,
-:root[data-theme="light"] .icon-btn {
+:root[data-theme="light"] .icon-btn,
+:root[data-theme="light"] .field.glass {
+  background: color-mix(in srgb, #fff var(--glass-opacity-percent, 74%), transparent) !important;
   background-color: color-mix(in srgb, #fff var(--glass-opacity-percent, 74%), transparent) !important;
 }
 
