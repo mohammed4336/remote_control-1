@@ -1503,6 +1503,11 @@ def _signal_update_startup():
 def main():
 
     setup_file_logging()
+    print("=" * 58, flush=True)
+    print(f"  Remote Control Agent | Version {APP_VERSION}", flush=True)
+    print(f"  Log file: {LOG_PATH}", flush=True)
+    print("  Automatic updates: enabled (checks immediately, then every 15 minutes)", flush=True)
+    print("=" * 58, flush=True)
     _signal_update_startup()
     start_auto_updater(APP_VERSION)
     register_startup()
