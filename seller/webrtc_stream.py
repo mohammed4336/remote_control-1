@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Low-latency WebRTC desktop video track for the Windows agent.
 
+Output is normalized to 1920x1080 and reports measured frame cadence.
 DXcam is preferred for Windows desktop capture. Pillow ImageGrab is retained
 as a compatibility fallback. Frames are sent as a real-time video track rather
 than JPEG/Base64 messages through the relay.
