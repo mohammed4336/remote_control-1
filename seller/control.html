@@ -911,17 +911,10 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   </div>
 
   <div id="extraTools" class="glass" style="display:flex;gap:7px;flex-wrap:wrap;padding:8px;border-radius:14px;align-items:center">
-    <button class="icon-btn" id="qualityBtn" type="button" title="جودة البث">⚙️ الجودة</button>
     <button class="icon-btn" id="shotBtn" type="button" title="تصوير الشاشة">📸 لقطة</button>
-    <button class="icon-btn" id="clipGetBtn" type="button" title="نسخ من الكمبيوتر">📋 نسخ الكمبيوتر</button>
     <button class="icon-btn" id="clipSendBtn" type="button" title="إرسال نص للحافظة">📤 إرسال الحافظة</button>
     <button class="icon-btn" id="recordBtn" type="button" title="تسجيل بث الشاشة">⏺ تسجيل</button>
     <span id="netStats" style="font-size:11px;color:var(--muted);margin-inline-start:auto">الاتصال: —</span>
-  </div>
-  <div id="qualityPanel" class="glass" style="display:none;padding:10px;border-radius:13px;gap:8px;align-items:center;flex-wrap:wrap">
-    <label style="font-size:12px">الجودة <select id="qualityLevel"><option value="low" selected>اقتصادي</option><option value="medium">متوازن</option><option value="high">عالٍ</option></select></label>
-    <label style="font-size:12px">FPS <select id="fpsLevel"><option>10</option><option>20</option><option selected>30</option><option>60</option></select></label>
-    <button class="icon-btn" id="applyQuality" type="button">تطبيق</button>
   </div>
 
   <div id="touchpad">
@@ -1021,7 +1014,6 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
     <nav class="settings-tabs" aria-label="أقسام الإعدادات">
       <button type="button" class="settings-tab active" data-settings-tab="general">عام</button>
       <button type="button" class="settings-tab" data-settings-tab="appearance">المظهر</button>
-      <button type="button" class="settings-tab" data-settings-tab="screen">الشاشة</button>
       <button type="button" class="settings-tab" data-settings-tab="audio">الصوت</button>
       <button type="button" class="settings-tab" data-settings-tab="connection">الاتصال</button>
       <button type="button" class="settings-tab" data-settings-tab="security">الأمان</button>
@@ -1040,13 +1032,6 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <label class="settings-field">وضع العرض<select id="settingsTheme"><option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
         <label class="settings-field">اللون الرئيسي<input id="settingsAccent" type="color" value="#57f0c9"></label>
         <button type="button" class="settings-action" id="settingsAppearanceSave">حفظ المظهر</button>
-      </section>
-      <section class="settings-page" data-settings-page="screen">
-        <h3>الشاشة والأداء</h3>
-        <label class="settings-field">جودة الصورة<select id="settingsQuality"><option value="low">اقتصادي — 640px</option><option value="medium">متوازن — 960px</option><option value="high">عالٍ — 1440px</option></select></label>
-        <label class="settings-field">معدل الإطارات المستهدف<select id="settingsFps"><option value="10">10 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
-        <div class="settings-note">معدل الإطارات الفعلي يعتمد على أداء الكمبيوتر والشبكة؛ ستجده في قسم التشخيص.</div>
-        <button type="button" class="settings-action" id="settingsApplyScreen">تطبيق إعدادات الشاشة</button>
       </section>
       <section class="settings-page" data-settings-page="audio">
         <h3>الصوت</h3>
@@ -1435,8 +1420,8 @@ async function startWebRTCStream(){
       sdp:rtcPeer.localDescription.sdp,
       sdp_type:rtcPeer.localDescription.type,
       monitor:selectedMonitorIndex,
-      fps:Number($('fpsLevel').value)||30,
-      width:({low:640,medium:960,high:1440})[$('qualityLevel').value]||640,
+      fps:30,
+      width:960,
       ice_servers:pendingIceConfig
     });
     webrtcAnswerTimer=setTimeout(()=>{
@@ -2046,7 +2031,7 @@ function onMessage(ev){
 
 /* تفضيلات لوحة التحكم */
 const SETTINGS_KEY='rc_control_settings_v1';
-const SETTINGS_DEFAULTS={autoReconnect:true,quality:'medium',fps:30,volume:100};
+const SETTINGS_DEFAULTS={autoReconnect:true,volume:100};
 function readControlSettings(){try{return {...SETTINGS_DEFAULTS,...(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')||{})};}catch(e){return {...SETTINGS_DEFAULTS};}}
 let controlSettings=readControlSettings();
 function saveControlSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(controlSettings));}catch(e){}$('settingsSaveStatus').textContent='تم حفظ الإعدادات على هذا الجهاز.';}
@@ -2121,24 +2106,8 @@ document.querySelector('[data-settings-tab="agent"]').addEventListener('click',c
 
 setInterval(()=>{if($('settingsOverlay').classList.contains('show'))updateSettingsDiagnostics();},1000);
 
-// أدوات إضافية: جودة البث، اللقطة، الحافظة، وتسجيل البث.
-const qualityBtn = document.getElementById('qualityBtn');
-qualityBtn.addEventListener('click',()=>{
-  const p=document.getElementById('qualityPanel'); p.style.display=p.style.display==='flex'?'none':'flex';
-});
-document.getElementById('applyQuality').addEventListener('click',()=>{
-  const preset=document.getElementById('qualityLevel').value;
-  const cfg={low:{width:640,quality:45},medium:{width:960,quality:65},high:{width:1440,quality:82}}[preset];
-  send({type:'quality',...cfg,fps:Number(document.getElementById('fpsLevel').value)});
-  if(streaming && rtcPeer){
-    closeWebRTC();
-    send({type:'webrtc_stop'});
-    setTimeout(startWebRTCStream,250);
-  }
-  showToast('تم تطبيق إعدادات البث');
-});
+// أدوات إضافية: اللقطة، إرسال الحافظة، وتسجيل البث.
 document.getElementById('shotBtn').addEventListener('click',()=>{send({type:'screenshot_request'});showToast('جاري التقاط الشاشة...');});
-document.getElementById('clipGetBtn').addEventListener('click',()=>send({type:'clipboard_get'}));
 document.getElementById('clipSendBtn').addEventListener('click',async()=>{
   try{const text=await navigator.clipboard.readText();if(!text){showToast('الحافظة فارغة');return;}send({type:'clipboard_set',text});showToast('تم إرسال النص للكمبيوتر');}
   catch(e){showToast('اسمح للمتصفح بالوصول إلى الحافظة');}
