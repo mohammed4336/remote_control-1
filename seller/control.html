@@ -2223,15 +2223,19 @@ let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   const root=document.documentElement;
-  /* 0 = سطح واضح وثابت، 100 = زجاج أكثر شفافية؛ لا يصل أبدًا للاختفاء */
-  const darkAlpha=94-glass*.40;
-  const lightAlpha=92-glass*.38;
-  root.style.setProperty('--glass-strength',glass);
+  /* 0 = سطح شبه مصمت، 100 = شفافية أعلى */
+  const darkAlpha=96-glass*.58;
+  const lightAlpha=94-glass*.56;
+  const activeAlpha=root.dataset.theme==='light'?lightAlpha:darkAlpha;
+
+  /* مزامنة كل متغيرات الزجاج المستخدمة في قواعد CSS القديمة والجديدة.
+     كانت بعض العناصر تعتمد على glass-alpha-dark/light الثابتة وتتجاهل الشريط. */
+  root.style.setProperty('--glass-strength',String(glass));
   root.style.setProperty('--glass-alpha-dark',darkAlpha+'%');
   root.style.setProperty('--glass-alpha-light',lightAlpha+'%');
-  /* متغير قديم ما زال مستخدمًا في قاعدة CSS أعلى أولوية؛ نزامنه حتى يتحرك السلايدر فعليًا */
-  root.style.setProperty('--glass-opacity-percent',(root.dataset.theme==='light'?lightAlpha:darkAlpha)+'%');
-  root.style.setProperty('--glass-level',glass);
+  root.style.setProperty('--glass-opacity-percent',activeAlpha+'%');
+  root.style.setProperty('--field-surface',`color-mix(in srgb,${root.dataset.theme==='light'?'#fff':'var(--bg2)'} ${activeAlpha}%,transparent)`);
+  root.style.setProperty('--glass-level',String(glass));
   root.style.setProperty('--glass-blur',(8+glass*.16)+'px');
   root.style.setProperty('--glass-progress',glass+'%');
 }
