@@ -97,14 +97,14 @@ body{
 }
 /* طبّق مستوى الزجاج بعد القاعدة العامة حتى لا تطغى عليها */
 .glass{
-  background:rgba(255,255,255,var(--glass-alpha,.0475)) !important;
-  border-color:rgba(255,255,255,var(--glass-border-alpha,.0725)) !important;
-  backdrop-filter:blur(var(--glass-blur,16px)) !important;
-  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) !important;
+  background:rgba(255,255,255,var(--glass-alpha,.22)) !important;
+  border-color:rgba(255,255,255,.08) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
 }
 :root[data-theme="light"] .glass{
-  background:rgba(255,255,255,var(--glass-light-alpha,.575)) !important;
-  border-color:rgba(28,43,67,var(--glass-light-border-alpha,.11)) !important;
+  background:rgba(255,255,255,var(--glass-light-alpha,.68)) !important;
+  border-color:rgba(28,43,67,.10) !important;
 }
 
 /* شاشة الاتصال */
@@ -775,12 +775,12 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 #controlScreen .statusbar{padding-inline-start:64px;}
 #controlScreen.expanded-view .statusbar{padding-inline-start:64px;}
 
-/* تعميم مستوى الزجاج على أسطح الواجهة بالكامل */
+/* تحكم بالشفافية فقط: بدون تمويه أو انعكاسات زجاجية */
 :root{
-  --glass-surface-dark:rgba(255,255,255,var(--glass-alpha,.26));
-  --glass-surface-light:rgba(255,255,255,var(--glass-light-alpha,.86));
-  --glass-surface-border-dark:rgba(255,255,255,var(--glass-border-alpha,.18));
-  --glass-surface-border-light:rgba(28,43,67,var(--glass-light-border-alpha,.15));
+  --glass-surface-dark:rgba(255,255,255,var(--glass-alpha,.22));
+  --glass-surface-light:rgba(255,255,255,var(--glass-light-alpha,.68));
+  --glass-surface-border-dark:rgba(255,255,255,.08);
+  --glass-surface-border-light:rgba(28,43,67,.10);
 }
 .field,.icon-btn,.monitor-select,.click-btn,.dock,.sheet,
 .kb-input,.kb-key,.power-item,.hold-btn,.toast,
@@ -791,9 +791,9 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 #touchpad{
   background-color:var(--glass-surface-dark) !important;
   border-color:var(--glass-surface-border-dark) !important;
-  backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%) !important;
-  -webkit-backdrop-filter:blur(var(--glass-blur,24px)) saturate(165%) !important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 8px 24px rgba(0,0,0,.09) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+  box-shadow:none !important;
 }
 :root[data-theme="light"] .field,
 :root[data-theme="light"] .icon-btn,
@@ -822,11 +822,8 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   background-color:var(--glass-surface-light) !important;
   border-color:var(--glass-surface-border-light) !important;
 }
-.btn.ghost,.dock-btn{
-  backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%);
-  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%);
-}
-.settings-overlay{backdrop-filter:blur(calc(var(--glass-blur,16px) * .55));-webkit-backdrop-filter:blur(calc(var(--glass-blur,16px) * .55));}
+.btn.ghost,.dock-btn{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}
+.settings-overlay{backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}
 
 </style>
 </head>
@@ -850,9 +847,9 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
           <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختر اللون الرئيسي للواجهة">
         </label>
         <label class="appearance-option" for="glassChoice">
-          <span style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>قوة الثيم الزجاجي</span><b id="glassValue" style="color:var(--teal);font-variant-numeric:tabular-nums">50%</b></span>
-          <input id="glassChoice" type="range" min="0" max="100" step="1" value="50" aria-label="مستوى التأثير الزجاجي">
-          <span style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:500"><span>بدون زجاج</span><span>زجاج قوي</span></span>
+          <span style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>شفافية الواجهة</span><b id="glassValue" style="color:var(--teal);font-variant-numeric:tabular-nums">50%</b></span>
+          <input id="glassChoice" type="range" min="0" max="100" step="1" value="50" aria-label="مستوى شفافية الواجهة">
+          <span style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:500"><span>شفاف</span><span>أوضح</span></span>
         </label>
       </div>
       <p class="appearance-help">تُحفظ اختياراتك على هذا الجهاز، وتتم مزامنتها مع حسابك بعد تسجيل الدخول.</p>
@@ -1105,8 +1102,8 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <h3>المظهر والتخصيص</h3>
         <label class="settings-field">وضع العرض<select id="settingsTheme"><option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
         <label class="settings-field">اللون الرئيسي<input id="settingsAccent" type="color" value="#57f0c9"></label>
-        <label class="settings-field">قوة التأثير الزجاجي <output id="settingsGlassValue">50%</output><input id="settingsGlass" type="range" min="0" max="100" step="1" value="50" style="accent-color:var(--teal);padding:0;min-height:30px"></label>
-        <div class="settings-note">حرّك الشريط من 0% لتأثير زجاجي خفيف إلى 100% لتأثير أقوى. تظهر النتيجة مباشرة.</div>
+        <label class="settings-field">شفافية الواجهة <output id="settingsGlassValue">50%</output><input id="settingsGlass" type="range" min="0" max="100" step="1" value="50" style="accent-color:var(--teal);padding:0;min-height:30px"></label>
+        <div class="settings-note">حرّك الشريط من 0% لشفافية أعلى إلى 100% لسطوح أوضح وأقل شفافية. تظهر النتيجة مباشرة.</div>
         <button type="button" class="settings-action" id="settingsAppearanceSave">حفظ المظهر</button>
       </section>
       <section class="settings-page" data-settings-page="audio">
@@ -1582,13 +1579,13 @@ const APPEARANCE_KEY='rc_appearance_v1';
 function readLocalAppearance(){try{return JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'{}')||{};}catch(e){return {};}}
 let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
-  const glass=100-Math.max(0,Math.min(100,Number(sliderValue)));
+  const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   document.documentElement.style.setProperty('--glass-level',glass);
-  document.documentElement.style.setProperty('--glass-alpha',(0.18+glass*0.0016).toFixed(4));
-  document.documentElement.style.setProperty('--glass-border-alpha',(0.12+glass*0.0012).toFixed(4));
-  document.documentElement.style.setProperty('--glass-blur',(12+glass*0.24)+'px');
-  document.documentElement.style.setProperty('--glass-light-alpha',(0.78+glass*0.0016).toFixed(4));
-  document.documentElement.style.setProperty('--glass-light-border-alpha',(0.09+glass*0.0012).toFixed(4));
+  document.documentElement.style.setProperty('--glass-alpha',(0.04+glass*0.0038).toFixed(4));
+  document.documentElement.style.setProperty('--glass-border-alpha','.08');
+  document.documentElement.style.setProperty('--glass-blur','0px');
+  document.documentElement.style.setProperty('--glass-light-alpha',(0.35+glass*0.0055).toFixed(4));
+  document.documentElement.style.setProperty('--glass-light-border-alpha','.10');
 }
 function applyAppearance(prefs){
   appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
@@ -2159,7 +2156,7 @@ $('settingsGlassValue').textContent=$('settingsGlass').value+'%';
 $('settingsGlass').addEventListener('input',e=>{
   const value=Number(e.target.value);
   $('settingsGlassValue').textContent=value+'%';
-  document.documentElement.style.setProperty('--glass-level',value);
+  setGlassEffect(value);
   document.documentElement.style.setProperty('--glass-progress',value+'%');
   $('glassChoice').value=value;
 });
