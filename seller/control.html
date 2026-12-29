@@ -95,16 +95,12 @@ body{
   backdrop-filter:blur(18px);
   -webkit-backdrop-filter:blur(18px);
 }
-/* النسخة الأولى من الشفافية: شفافية فقط بدون ضبابية أو تأثير زجاجي */
+/* عند 0% يظهر لون اللوحة الافتراضي كما هو، وتزداد الشفافية تدريجيًا حتى 100% */
 .glass{
-  background:rgba(255,255,255,var(--glass-alpha,.22)) !important;
-  border-color:rgba(255,255,255,.08) !important;
+  background:color-mix(in srgb,var(--panel) calc((100 - var(--glass-level,0))*1%),transparent) !important;
+  border-color:color-mix(in srgb,var(--panel-b) calc((100 - var(--glass-level,0))*1%),transparent) !important;
   backdrop-filter:none !important;
   -webkit-backdrop-filter:none !important;
-}
-:root[data-theme="light"] .glass{
-  background:rgba(255,255,255,var(--glass-light-alpha,.68)) !important;
-  border-color:rgba(28,43,67,.10) !important;
 }
 
 /* شاشة الاتصال */
@@ -1581,12 +1577,7 @@ let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   document.documentElement.style.setProperty('--glass-level',glass);
-  /* كلما ارتفعت القيمة زادت الشفافية، بدون طبقة بيضاء أو ضبابية */
-  document.documentElement.style.setProperty('--glass-alpha',(0.42-glass*0.0038).toFixed(4));
-  document.documentElement.style.setProperty('--glass-border-alpha','.08');
   document.documentElement.style.setProperty('--glass-blur','0px');
-  document.documentElement.style.setProperty('--glass-light-alpha',(0.90-glass*0.0055).toFixed(4));
-  document.documentElement.style.setProperty('--glass-light-border-alpha','.10');
 }
 function applyAppearance(prefs){
   appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
