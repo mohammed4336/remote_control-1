@@ -849,7 +849,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <label class="appearance-option" for="glassChoice">
           <span style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>قوة الشفافية والضبابية</span><b id="glassValue" style="color:var(--teal);font-variant-numeric:tabular-nums">50%</b></span>
           <input id="glassChoice" type="range" min="0" max="100" step="1" value="50" aria-label="قوة الشفافية والضبابية">
-          <span style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:500"><span>عادي</span><span>شفاف + ضبابية</span></span>
+          <span style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:500"><span>أوضح</span><span>أكثر شفافية</span></span>
         </label>
       </div>
       <p class="appearance-help">تُحفظ اختياراتك على هذا الجهاز، وتتم مزامنتها مع حسابك بعد تسجيل الدخول.</p>
@@ -1103,7 +1103,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <label class="settings-field">وضع العرض<select id="settingsTheme"><option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
         <label class="settings-field">اللون الرئيسي<input id="settingsAccent" type="color" value="#57f0c9"></label>
         <label class="settings-field">شفافية الواجهة <output id="settingsGlassValue">50%</output><input id="settingsGlass" type="range" min="0" max="100" step="1" value="50" style="accent-color:var(--teal);padding:0;min-height:30px"></label>
-        <div class="settings-note">حرّك الشريط من 0% لشفافية أعلى إلى 100% لسطوح أوضح وأقل شفافية. تظهر النتيجة مباشرة.</div>
+        <div class="settings-note">حرّك الشريط من 0% لسطوح أوضح إلى 100% لشفافية أعلى. تظهر النتيجة مباشرة.</div>
         <button type="button" class="settings-action" id="settingsAppearanceSave">حفظ المظهر</button>
       </section>
       <section class="settings-page" data-settings-page="audio">
@@ -1581,10 +1581,11 @@ let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
   document.documentElement.style.setProperty('--glass-level',glass);
-  document.documentElement.style.setProperty('--glass-alpha',(0.04+glass*0.0038).toFixed(4));
+  /* كلما ارتفعت القيمة زادت الشفافية، بدون طبقة بيضاء أو ضبابية */
+  document.documentElement.style.setProperty('--glass-alpha',(0.42-glass*0.0038).toFixed(4));
   document.documentElement.style.setProperty('--glass-border-alpha','.08');
   document.documentElement.style.setProperty('--glass-blur','0px');
-  document.documentElement.style.setProperty('--glass-light-alpha',(0.35+glass*0.0055).toFixed(4));
+  document.documentElement.style.setProperty('--glass-light-alpha',(0.90-glass*0.0055).toFixed(4));
   document.documentElement.style.setProperty('--glass-light-border-alpha','.10');
 }
 function applyAppearance(prefs){
