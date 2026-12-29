@@ -14,11 +14,66 @@ import time
 from fractions import Fraction
 
 import numpy as np
-from aiortc import RTCPeerConnection, RTCConfiguration, RTCIceServer, RTCSessionDescription, VideoStreamTrack
+from aiortc import RTCPeerConnection, RTCConfiguration, RTCIceServer, RTCSessionDescription, VideoStreamTrack, RTCRtpSender
 import os
 from av import VideoFrame
 
 log = logging.getLogger("remote-control.webrtc")
+
+
+def _enable_low_latency_h264():
+    """Use a fast, low-delay 60 FPS H.264 profile with aiortc/PyAV."""
+    try:
+        from aiortc.codecs import h264 as h264_codec
+        h264_codec.MAX_FRAME_RATE = 60
+
+        def encode_frame(self, frame, *, force_keyframe, target_bitrate):
+            if self.codec and (
+                frame.width != self.codec.width
+                or frame.height != self.codec.height
+                or abs(target_bitrate - self.codec.bit_rate) / max(1, self.codec.bit_rate) > 0.1
+            ):
+                self.reset()
+
+            if force_keyframe:
+                frame.pict_type = __import__("av").video.frame.PictureType.I
+            else:
+                frame.pict_type = __import__("av").video.frame.PictureType.NONE
+
+            if self.codec is None:
+                from fractions import Fraction
+                import av
+                self.codec = av.CodecContext.create("libx264", "w")
+                self.codec.width = frame.width
+                self.codec.height = frame.height
+                self.codec.bit_rate = target_bitrate
+                self.codec.pix_fmt = "yuv420p"
+                self.codec.framerate = Fraction(60, 1)
+                self.codec.time_base = Fraction(1, 60)
+                self.codec.gop_size = 120
+                self.codec.options = {
+                    "preset": "ultrafast",
+                    "tune": "zerolatency",
+                    "profile": "baseline",
+                    "level": "40",
+                    "x264-params": "bframes=0:rc-lookahead=0:sync-lookahead=0:scenecut=0:keyint=120:min-keyint=60",
+                }
+                self.codec.profile = "Baseline"
+
+            encoded = b"".join(bytes(packet) for packet in self.codec.encode(frame))
+            if encoded:
+                yield from self._split_bitstream(encoded)
+
+        h264_codec.H264Encoder._encode_frame = encode_frame
+        h264_codec.clamp_bitrate = lambda bitrate: max(750_000, min(int(bitrate or 5_000_000), 8_000_000))
+        log.info("Low-latency H.264 encoder enabled: ultrafast, zero-latency, 60 FPS, 0 B-frames")
+        return True
+    except Exception:
+        log.exception("Could not enable optimized H.264 encoder; using aiortc defaults")
+        return False
+
+
+_H264_OPTIMIZED = _enable_low_latency_h264()
 
 # Import DXcam before legacy desktop-control/audio libraries initialize COM.
 try:
@@ -90,24 +145,18 @@ class DesktopVideoTrack(VideoStreamTrack):
             frame = np.asarray(frame)
             if frame.ndim == 3 and frame.shape[2] == 4:
                 frame = frame[:, :, :3]
-            if frame.shape[1] > self.width:
-                target_h = max(1, int(frame.shape[0] * self.width / frame.shape[1]))
-                from PIL import Image
-                frame = np.asarray(
-                    Image.fromarray(frame).resize((self.width, target_h)),
-                    dtype=np.uint8,
-                )
-        # Always deliver a real 1920x1080 frame. Preserve the monitor aspect
-        # ratio and letterbox instead of stretching or silently downscaling.
+        # Resize only once. The old path downscaled wide monitors here and
+        # then resized/letterboxed again in _fit_1080p, wasting CPU every frame.
+        # Always deliver a 1920x1080 frame while preserving the source aspect. 
         frame = self._fit_1080p(frame)
         self._last_capture = time.monotonic()
         return np.ascontiguousarray(frame, dtype=np.uint8)
 
     @staticmethod
     def _fit_1080p(frame):
-        frame = np.ascontiguousarray(frame, dtype=np.uint8)
+        frame = np.asarray(frame, dtype=np.uint8)
         source_h, source_w = frame.shape[:2]
-        if source_w == 1920 and source_h == 1080:
+        if source_w == 1920 and source_h == 1080 and frame.flags.c_contiguous:
             return frame
         scale = min(1920 / max(1, source_w), 1080 / max(1, source_h))
         target_w = max(1, min(1920, int(round(source_w * scale))))
@@ -136,16 +185,38 @@ class DesktopVideoTrack(VideoStreamTrack):
             y = point.y - top
             if not (0 <= x < right - left and 0 <= y < bottom - top):
                 return frame
-            scale = frame.shape[1] / max(1, right - left)
-            x, y = int(x * scale), int(y * scale)
-            from PIL import Image, ImageDraw
-            image = Image.fromarray(frame)
-            draw = ImageDraw.Draw(image)
-            points = [(x, y), (x, y + 16), (x + 4, y + 12),
-                      (x + 8, y + 20), (x + 11, y + 18),
-                      (x + 7, y + 11), (x + 13, y + 11)]
-            draw.polygon(points, fill="white", outline="black")
-            return np.asarray(image, dtype=np.uint8)
+            source_w = max(1, right - left)
+            source_h = max(1, bottom - top)
+            scale = min(frame.shape[1] / source_w, frame.shape[0] / source_h)
+            offset_x = (frame.shape[1] - source_w * scale) / 2
+            offset_y = (frame.shape[0] - source_h * scale) / 2
+            x = int((x * scale) + offset_x)
+            y = int((y * scale) + offset_y)
+            points = np.asarray([
+                (x, y), (x, y + 16), (x + 4, y + 12),
+                (x + 8, y + 20), (x + 11, y + 18),
+                (x + 7, y + 11), (x + 13, y + 11)
+            ], dtype=np.int32)
+            x0 = max(0, int(points[:, 0].min()))
+            y0 = max(0, int(points[:, 1].min()))
+            x1 = min(frame.shape[1] - 1, int(points[:, 0].max()))
+            y1 = min(frame.shape[0] - 1, int(points[:, 1].max()))
+            if x0 > x1 or y0 > y1:
+                return frame
+            yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+            inside = np.zeros(xx.shape, dtype=bool)
+            j = len(points) - 1
+            for i in range(len(points)):
+                xi, yi = points[i]
+                xj, yj = points[j]
+                crosses = ((yi > yy) != (yj > yy)) & (
+                    xx < (xj - xi) * (yy - yi) / ((yj - yi) or 1) + xi
+                )
+                inside ^= crosses
+                j = i
+            region = frame[y0:y1 + 1, x0:x1 + 1]
+            region[inside] = (255, 255, 255)
+            return frame
         except Exception:
             return frame
 
@@ -222,6 +293,17 @@ async def answer_offer(sdp, sdp_type, monitor_index=0, fps=60, width=1920, monit
     # its capture thread and exposes only the newest frame to the encoder.
     track._start_camera()
     pc.addTrack(track)
+    try:
+        transceiver = next(t for t in pc.getTransceivers() if t.kind == "video")
+        codecs = RTCRtpSender.getCapabilities("video").codecs
+        h264 = [codec for codec in codecs if codec.mimeType.lower() == "video/h264"]
+        vp8 = [codec for codec in codecs if codec.mimeType.lower() == "video/vp8"]
+        rtx = [codec for codec in codecs if codec.mimeType.lower() == "video/rtx"]
+        if h264:
+            transceiver.setCodecPreferences(h264 + vp8 + rtx)
+            log.info("Video codec preference: H.264 first, VP8 fallback")
+    except Exception:
+        log.exception("Could not set video codec preference; browser negotiation defaults will be used")
     await pc.setRemoteDescription(RTCSessionDescription(sdp=sdp, type=sdp_type))
     answer = await pc.createAnswer()
     await pc.setLocalDescription(answer)
