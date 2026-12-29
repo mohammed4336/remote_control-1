@@ -35,7 +35,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.28"  # Restore time import and automatic unlinked startup QR [release]
+APP_VERSION = "1.2.29"  # Restore time import and automatic unlinked startup QR [release]
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -1503,7 +1503,7 @@ def show_qr_window(code, ttl, pair_url):
                 font=("Segoe UI", 12, "bold")
             ).pack(pady=(0, 10))
 
-            image_label = ttk.Label(frame, anchor="center")
+            image_label = ttk.Label(frame, anchor="center", text="جاري إنشاء رمز الربط...", width=34)
             image_label.pack(padx=8, pady=6)
             code_label = ttk.Label(
                 frame,
@@ -1567,7 +1567,9 @@ def show_qr_window(code, ttl, pair_url):
                         0,
                         int(float(data.get("expires_at", 0)) - time.time())
                     )
-                    if remaining:
+                    if not current_code or not current_url:
+                        ttl_label.configure(text="جاري الاتصال بالخادم وإنشاء رمز الربط...")
+                    elif remaining:
                         ttl_label.configure(
                             text=f"صالح لمدة {remaining // 60} دقيقة و{remaining % 60} ثانية"
                         )
@@ -1719,6 +1721,10 @@ def main():
         "agent_token", ""
     )
 
+    # Show the pairing window immediately on launch when this PC has no saved link.
+    if not str(token).strip():
+        show_qr_window("", 0, "")
+
     try:
 
         if not relay:
@@ -1739,7 +1745,7 @@ def main():
                 )
             )
 
-            if result == "bad_credentials" and token:
+            if result in FATAL and token:
 
                 token = ""
 
@@ -1748,8 +1754,10 @@ def main():
                 })
 
                 print(
-                    "This computer was unlinked. Pairing again..."
+                    "This computer was unlinked. Pairing again...", flush=True
                 )
+                # Reuse the waiting QR window or open it now for an expired/revoked token.
+                show_qr_window("", 0, "")
 
                 continue
 
