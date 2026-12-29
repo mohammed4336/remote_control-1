@@ -777,10 +777,10 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
 /* تعميم مستوى الزجاج على أسطح الواجهة بالكامل */
 :root{
-  --glass-surface-dark:rgba(255,255,255,var(--glass-alpha,.0475));
-  --glass-surface-light:rgba(255,255,255,var(--glass-light-alpha,.575));
-  --glass-surface-border-dark:rgba(255,255,255,var(--glass-border-alpha,.0725));
-  --glass-surface-border-light:rgba(28,43,67,var(--glass-light-border-alpha,.11));
+  --glass-surface-dark:rgba(255,255,255,var(--glass-alpha,.26));
+  --glass-surface-light:rgba(255,255,255,var(--glass-light-alpha,.86));
+  --glass-surface-border-dark:rgba(255,255,255,var(--glass-border-alpha,.18));
+  --glass-surface-border-light:rgba(28,43,67,var(--glass-light-border-alpha,.15));
 }
 .field,.icon-btn,.monitor-select,.click-btn,.dock,.sheet,
 .kb-input,.kb-key,.power-item,.hold-btn,.toast,
@@ -792,7 +792,8 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   background-color:var(--glass-surface-dark) !important;
   border-color:var(--glass-surface-border-dark) !important;
   backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%) !important;
-  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(145%) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur,24px)) saturate(165%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 8px 24px rgba(0,0,0,.09) !important;
 }
 :root[data-theme="light"] .field,
 :root[data-theme="light"] .icon-btn,
@@ -1589,11 +1590,11 @@ function applyAppearance(prefs){
   appearance.glass=glass;
   document.documentElement.style.setProperty('--glass-level',glass);
   document.documentElement.style.setProperty('--glass-progress',glass+'%');
-  document.documentElement.style.setProperty('--glass-alpha',(0.015+glass*0.00065).toFixed(4));
-  document.documentElement.style.setProperty('--glass-border-alpha',(0.035+glass*0.00075).toFixed(4));
-  document.documentElement.style.setProperty('--glass-blur',(5+glass*0.22)+'px');
-  document.documentElement.style.setProperty('--glass-light-alpha',(0.35+glass*0.0045).toFixed(4));
-  document.documentElement.style.setProperty('--glass-light-border-alpha',(0.06+glass*0.001).toFixed(4));
+  document.documentElement.style.setProperty('--glass-alpha',(0.18+glass*0.0016).toFixed(4));
+  document.documentElement.style.setProperty('--glass-border-alpha',(0.12+glass*0.0012).toFixed(4));
+  document.documentElement.style.setProperty('--glass-blur',(12+glass*0.24)+'px');
+  document.documentElement.style.setProperty('--glass-light-alpha',(0.78+glass*0.0016).toFixed(4));
+  document.documentElement.style.setProperty('--glass-light-border-alpha',(0.09+glass*0.0012).toFixed(4));
   if($('themeChoice')) $('themeChoice').value=appearance.theme;
   if($('accentChoice')) $('accentChoice').value=appearance.accent;
   if($('glassChoice')) $('glassChoice').value=glass;
