@@ -95,16 +95,16 @@ body{
   backdrop-filter:blur(18px);
   -webkit-backdrop-filter:blur(18px);
 }
-/* من لون الموقع الطبيعي عند 0 إلى زجاج شفاف بضبابية iOS عند 100 */
+/* النسخة الأولى من الشفافية: شفافية فقط بدون ضبابية أو تأثير زجاجي */
 .glass{
-  background:color-mix(in srgb,var(--bg2) var(--glass-solid,100%),transparent) !important;
-  border-color:color-mix(in srgb,var(--panel-b) var(--glass-border-strength,100%),transparent) !important;
-  backdrop-filter:blur(var(--glass-blur,0px)) saturate(180%) !important;
-  -webkit-backdrop-filter:blur(var(--glass-blur,0px)) saturate(180%) !important;
+  background:rgba(255,255,255,var(--glass-alpha,.22)) !important;
+  border-color:rgba(255,255,255,.08) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
 }
 :root[data-theme="light"] .glass{
-  background:color-mix(in srgb,#fff var(--glass-solid,100%),transparent) !important;
-  border-color:color-mix(in srgb,var(--panel-b) var(--glass-border-strength,100%),transparent) !important;
+  background:rgba(255,255,255,var(--glass-light-alpha,.68)) !important;
+  border-color:rgba(28,43,67,.10) !important;
 }
 
 /* شاشة الاتصال */
@@ -1580,13 +1580,12 @@ function readLocalAppearance(){try{return JSON.parse(localStorage.getItem(APPEAR
 let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
-  const solid=100-glass;
-  const blur=glass*.28;
-  const borderStrength=100-(glass*.8);
   document.documentElement.style.setProperty('--glass-level',glass);
-  document.documentElement.style.setProperty('--glass-solid',solid.toFixed(2)+'%');
-  document.documentElement.style.setProperty('--glass-border-strength',borderStrength.toFixed(2)+'%');
-  document.documentElement.style.setProperty('--glass-blur',blur.toFixed(1)+'px');
+  document.documentElement.style.setProperty('--glass-alpha',(0.04+glass*0.0038).toFixed(4));
+  document.documentElement.style.setProperty('--glass-border-alpha','.08');
+  document.documentElement.style.setProperty('--glass-blur','0px');
+  document.documentElement.style.setProperty('--glass-light-alpha',(0.35+glass*0.0055).toFixed(4));
+  document.documentElement.style.setProperty('--glass-light-border-alpha','.10');
 }
 function applyAppearance(prefs){
   appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
