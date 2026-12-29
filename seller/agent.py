@@ -33,7 +33,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.8"
+APP_VERSION = "1.2.9"
 
 
 # =========================================================
@@ -842,11 +842,36 @@ def save_config(cfg):
 # =========================================================
 
 def show_pair_code(code, ttl, pair_url=""):
-    """Display a one-time QR link in a GUI dialog while the Agent stays in the tray."""
-    pretty = f"{code[:4]} - {code[4:]}"
+    """Remember the current one-time pairing details and show them immediately."""
+    PAIRING_DATA.update({
+        "code": str(code),
+        "ttl": max(0, int(ttl)),
+        "url": str(pair_url or "")
+    })
+    pretty = f"{str(code)[:4]} - {str(code)[4:]}"
     if pair_url:
-        show_qr_window(code, ttl, pair_url)
+        show_qr_window(str(code), int(ttl), pair_url)
     print(f"[PAIR] Manual fallback code: {pretty}", flush=True)
+
+
+def show_pairing_from_tray(icon=None, item=None):
+    """Reopen the latest one-time pairing QR and numeric code from the tray menu."""
+    data = dict(PAIRING_DATA)
+    if not data.get("code") or not data.get("url"):
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            root = tk.Tk()
+            root.withdraw()
+            messagebox.showinfo(
+                "Remote Control",
+                "رمز الربط غير متاح حالياً. انتظر حتى يتصل Agent بالخادم ويصدر رمزاً جديداً."
+            )
+            root.destroy()
+        except Exception as exc:
+            print("[TRAY] Could not show pairing status:", exc, flush=True)
+        return
+    show_qr_window(data["code"], data["ttl"], data["url"])
 
 
 # =========================================================
@@ -1326,6 +1351,7 @@ async def run(
 
 TRAY_ICON = None
 QR_WINDOW_LOCK = threading.Lock()
+PAIRING_DATA = {"code": "", "ttl": 0, "url": ""}
 
 
 def register_startup():
@@ -1348,8 +1374,12 @@ def register_startup():
 
 
 def show_qr_window(code, ttl, pair_url):
-    """Show pairing QR in a small GUI window (the Agent itself runs without a console)."""
+    """Show one pairing QR window; the latest code can be reopened from the tray."""
+    if not QR_WINDOW_LOCK.acquire(blocking=False):
+        return
+
     def display():
+        root = None
         try:
             import tkinter as tk
             from tkinter import ttk
@@ -1380,9 +1410,12 @@ def show_qr_window(code, ttl, pair_url):
             ttk.Label(frame, text="بعد الربط يمكنك إغلاق هذه النافذة؛ سيبقى البرنامج بالخلفية.",
                       wraplength=330).pack(pady=(8, 0))
             ttk.Button(frame, text="إخفاء", command=root.destroy).pack(pady=(12, 0))
+            root.protocol("WM_DELETE_WINDOW", root.destroy)
             root.mainloop()
         except Exception as exc:
             print("[TRAY] QR window error:", exc, flush=True)
+        finally:
+            QR_WINDOW_LOCK.release()
 
     threading.Thread(target=display, daemon=True, name="PairingQR").start()
 
@@ -1443,6 +1476,7 @@ def start_tray():
 
     menu = pystray.Menu(
         pystray.MenuItem("عرض سجل Agent في CMD", show_agent_window, default=True),
+        pystray.MenuItem("عرض الباركود ورقم الربط", show_pairing_from_tray),
         pystray.MenuItem("فتح لوحة التحكم", open_site),
         pystray.MenuItem("إنهاء التشغيل", exit_agent)
     )
