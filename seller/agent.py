@@ -756,7 +756,7 @@ async def audio_sender(ws):
 
             if failed_names:
                 devices = working_devices
-                last_device_check = 0
+                # أعد فحص المخارج بعد مهلة قصيرة بدل إعادة فتح الجهاز الفاشل فورًا.
 
             if not chunks:
                 if not devices:
