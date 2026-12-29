@@ -3049,6 +3049,7 @@ $('toggleLoginPass').addEventListener('click',()=>{
 });
 
 function submitLogin(){
+  primeAudioPlayback();
   const username = $('loginUser').value.trim().toLowerCase();
   const password = $('loginPass').value;
 
@@ -3068,7 +3069,7 @@ function submitLogin(){
 }
 
 $('loginBtn').addEventListener('click',submitLogin);
-$('passkeyLoginBtn').addEventListener('click',startPasskeyLogin);
+$('passkeyLoginBtn').addEventListener('click',()=>{primeAudioPlayback();startPasskeyLogin();});
 $('passkeySetupBtn').addEventListener('click',startPasskeyRegistration);
 $('passkeyDeleteBtn').addEventListener('click',()=>{
   if(!window.confirm('سيتم حذف جميع مفاتيح المرور المرتبطة بحسابك. هل تريد المتابعة؟')) return;
@@ -3163,6 +3164,7 @@ $('dlBtn').addEventListener('click',()=>{
 });
 
 $('pairBtn').addEventListener('click',()=>{
+  primeAudioPlayback();
   const code = $('pairCode').value.replace(/\D/g,'');
 
   if(code.length!==8){
