@@ -700,6 +700,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       </div>
       <label class="remember-row"><input id="keepSignedIn" type="checkbox" checked> ابقني مسجّل الدخول على هذا الجهاز</label>
       <button class="btn" id="loginBtn">دخول</button>
+      <button class="btn ghost" id="passkeyLoginBtn" type="button">🔐 الدخول بالبصمة أو مفتاح المرور</button>
       <button class="btn ghost" id="goSignupBtn">إنشاء حساب جديد</button>
       <a class="btn ghost" href="https://github.com/mohammed4336/remote_control-1/releases/latest/download/agent.exe" style="display:block;text-decoration:none;text-align:center">⬇ تحميل Agent للويندوز — v1.2.8</a>
     </div>
@@ -770,6 +771,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       </div>
 
       <button class="btn" id="connectPcBtn">اتصال بالجهاز</button>
+      <button class="btn ghost" id="passkeySetupBtn" type="button">🔐 تفعيل البصمة / Face ID / Windows Hello</button>
       <button class="btn ghost" id="refreshPcBtn">تحديث</button>
       <button class="btn ghost" id="logoutBtn">تسجيل خروج</button>
     </div>
@@ -1264,6 +1266,68 @@ async function startWebRTCStream(){
   }
 }
 
+
+/* Passkeys / WebAuthn */
+function b64urlToBytes(value){
+  const s=String(value||'').replace(/-/g,'+').replace(/_/g,'/');
+  const padded=s+'='.repeat((4-s.length%4)%4);
+  const raw=atob(padded);
+  return Uint8Array.from(raw,ch=>ch.charCodeAt(0));
+}
+function bytesToB64url(buffer){
+  const bytes=new Uint8Array(buffer);
+  let raw='';
+  for(let i=0;i<bytes.length;i++) raw+=String.fromCharCode(bytes[i]);
+  return btoa(raw).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+}
+function publicKeyOptions(json){
+  const o=JSON.parse(json);
+  o.challenge=b64urlToBytes(o.challenge);
+  if(o.user && o.user.id) o.user.id=b64urlToBytes(o.user.id);
+  if(o.allowCredentials) o.allowCredentials=o.allowCredentials.map(x=>({...x,id:b64urlToBytes(x.id)}));
+  if(o.excludeCredentials) o.excludeCredentials=o.excludeCredentials.map(x=>({...x,id:b64urlToBytes(x.id)}));
+  return o;
+}
+function serializeCredential(credential){
+  const r=credential.response;
+  const out={id:credential.id,rawId:bytesToB64url(credential.rawId),type:credential.type,authenticatorAttachment:credential.authenticatorAttachment||null, response:{}};
+  for(const key of ['clientDataJSON','attestationObject','authenticatorData','signature','userHandle']){
+    if(r[key]) out.response[key]=bytesToB64url(r[key]);
+  }
+  return out;
+}
+async function startPasskeyLogin(){
+  const username=$('loginUser').value.trim().toLowerCase();
+  if(!username){setErr('اكتب اسم المستخدم أولاً');$('loginUser').focus();return;}
+  if(!window.PublicKeyCredential || !navigator.credentials){setErr('المتصفح لا يدعم مفاتيح المرور');return;}
+  setErr('');setInfo('تحقق من هويتك بالبصمة أو Face ID أو Windows Hello…');
+  try{
+    await connectWithRetry();
+    send({type:'passkey_login_start',username});
+  }catch(e){setInfo('');setErr('تعذر الاتصال بالسيرفر');}
+}
+async function startPasskeyRegistration(){
+  if(!window.PublicKeyCredential || !navigator.credentials){setErr('المتصفح لا يدعم مفاتيح المرور');return;}
+  setErr('');setInfo('اتبع تعليمات جهازك لتسجيل البصمة أو مفتاح المرور…');
+  send({type:'passkey_register_start'});
+}
+async function completePasskeyOptions(msg, purpose){
+  try{
+    const options=publicKeyOptions(msg.options);
+    let credential;
+    if(purpose==='register') credential=await navigator.credentials.create({publicKey:options});
+    else credential=await navigator.credentials.get({publicKey:options});
+    if(!credential) throw new Error('credential cancelled');
+    const transports=(credential.response.getTransports?credential.response.getTransports():[]);
+    send({type:purpose==='register'?'passkey_register_finish':'passkey_login_finish',credential:serializeCredential(credential),transports});
+    setInfo('جاري التحقق من مفتاح المرور…');
+  }catch(e){
+    setInfo('');
+    setErr(e && e.name==='NotAllowedError'?'تم إلغاء العملية أو انتهت مهلة التحقق. حاول مرة ثانية.':'تعذر استخدام مفتاح المرور على هذا الجهاز.');
+    setBusy($('passkeyLoginBtn'),false);
+  }
+}
+
 function send(obj){
   if(ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
 }
@@ -1497,7 +1561,20 @@ function onMessage(ev){
   const t = msg.type;
   const ok = msg.ok!==false;
 
-  if(t==='otp_sent'){
+  if(t==='passkey_register_options'){
+    completePasskeyOptions(msg,'register');
+  }else if(t==='passkey_login_options'){
+    completePasskeyOptions(msg,'login');
+  }else if(t==='passkey_result'){
+    setInfo('');
+    setBusy($('passkeyLoginBtn'),false);
+    if(msg.ok && msg.action==='registered'){
+      setInfo('تم تفعيل مفتاح المرور بنجاح على هذا الجهاز ✅');
+    }else if(!msg.ok){
+      const passkeyReasons={no_passkey:'ما فيه مفتاح مرور مسجل لهذا الحساب. سجّل الدخول بالطريقة المعتادة وفعّله من داخل حسابك.',challenge_expired:'انتهت مهلة التحقق، حاول مرة ثانية.',verification_failed:'تعذر التحقق من مفتاح المرور. حاول مرة ثانية.',passkey_unavailable:'ميزة مفاتيح المرور غير متاحة حاليًا على السيرفر.',not_logged_in:'سجّل دخولك أولاً.'};
+      setErr(passkeyReasons[msg.reason]||'تعذر إكمال عملية مفتاح المرور.');
+    }
+  }else if(t==='otp_sent'){
     maskedLabel($('sOtpLabel'),'رمز التحقق (أُرسل إلى ',msg.masked);
     showStep('stepSignupOtp');
     $('sOtp').focus();
@@ -1896,6 +1973,8 @@ function submitLogin(){
 }
 
 $('loginBtn').addEventListener('click',submitLogin);
+$('passkeyLoginBtn').addEventListener('click',startPasskeyLogin);
+$('passkeySetupBtn').addEventListener('click',startPasskeyRegistration);
 ['loginUser','loginPass'].forEach(id=>$(id).addEventListener('keydown',e=>{
   if(e.key==='Enter'){e.preventDefault();submitLogin();}
 }));
