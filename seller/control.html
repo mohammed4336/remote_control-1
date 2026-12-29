@@ -1552,7 +1552,8 @@ textarea::placeholder,
 
 
   <div class="appearance-menu" id="appearanceMenu">
-    <button type="button" id="appearanceToggle" class="appearance-toggle" aria-expanded="false" aria-controls="appearanceSettings"><span aria-hidden="true">⚙</span><span>إعدادات المظهر</span></button>
+    <button type="button" id="settingsOpenBtn" class="appearance-toggle" aria-label="فتح الإعدادات"><span aria-hidden="true">⚙</span><span>الإعدادات</span></button>
+    <button type="button" id="appearanceToggle" hidden aria-expanded="false" aria-controls="appearanceSettings">إعدادات المظهر</button>
     <section class="appearance-panel" id="appearanceSettings" aria-label="إعدادات المظهر" hidden>
       <h2 class="appearance-heading"><span aria-hidden="true">🎨</span> تخصيص المظهر</h2>
       <div class="appearance-options">
@@ -1582,7 +1583,7 @@ textarea::placeholder,
 
   <div class="logo-ring"><div class="logo-dot"></div></div>
   <button class="btn ghost" id="installBtn" style="display:none;">📲 ثبّت التطبيق على جوالك</button>
-  <button class="btn ghost" id="settingsOpenBtn" type="button" style="max-width:220px;margin:0 auto">⚙️ الإعدادات</button>
+  
 
   <div>
     <h1>تحكم بعيد</h1>
