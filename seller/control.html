@@ -1419,8 +1419,8 @@ async function startWebRTCStream(){
       sdp:rtcPeer.localDescription.sdp,
       sdp_type:rtcPeer.localDescription.type,
       monitor:selectedMonitorIndex,
-      fps:30,
-      width:960,
+      fps:60,
+      width:1920,
       ice_servers:pendingIceConfig
     });
     webrtcAnswerTimer=setTimeout(()=>{
