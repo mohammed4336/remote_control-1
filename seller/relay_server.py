@@ -1418,6 +1418,7 @@ async def forward(ws, msg):
         and msg.get("type") in (
             "frame",
             "audio_frame",
+            "audio_status",
             "monitors",
             "monitor_selected",
             "clipboard_result",
