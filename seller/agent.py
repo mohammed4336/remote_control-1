@@ -33,8 +33,9 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.20"  # Initialize Windows COM on audio worker threads
+APP_VERSION = "1.2.21"  # Smooth high-quality buffered audio streaming
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
+# v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.19: automatically capture and mix audio from all available Windows output devices.
 # v1.2.17 DXcam NumPy processor fix.
 
@@ -735,12 +736,12 @@ def _record_loopback(microphone, sample_rate, frame_samples):
 async def audio_sender(ws):
     devices = []
     last_device_check = 0
-    device_check_interval = 5
-    sample_rate = 16000
-    frame_samples = 640
+    sample_rate = 48000
+    frame_samples = 1920  # 40 ms frames at 48 kHz
     last_error = None
 
     print("[AUDIO] Automatic multi-output audio detection started", flush=True)
+    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms frames", flush=True)
 
     while not ws.closed:
         if not audio_streaming["on"]:
@@ -752,7 +753,9 @@ async def audio_sender(ws):
         try:
             now = asyncio.get_running_loop().time()
 
-            if not devices or now - last_device_check >= device_check_interval:
+            # Enumerate only when no endpoint is available. Re-enumerating every few
+            # seconds blocks this sender and creates audible gaps in an active stream.
+            if not devices:
                 last_device_check = now
                 discovered = await asyncio.to_thread(get_loopback_devices)
                 old_names = [name.casefold() for _, name in devices]
