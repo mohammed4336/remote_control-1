@@ -1295,6 +1295,83 @@ textarea::placeholder,
     color-mix(in srgb,var(--violet) 13%,transparent)) !important;
 }
 
+
+/* Increase transparency across the complete settings experience */
+#settingsOverlay .settings-dialog,
+#settingsOverlay .settings-header,
+#settingsOverlay .settings-content,
+#settingsOverlay .settings-tabs,
+#settingsOverlay .settings-page,
+#settingsOverlay .settings-footer{
+  background:color-mix(in srgb,var(--bg2) 28%,transparent) !important;
+  background-color:color-mix(in srgb,var(--bg2) 28%,transparent) !important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.65) !important;
+  backdrop-filter:blur(24px) saturate(1.65) !important;
+}
+#settingsOverlay .settings-tab,
+#settingsOverlay .settings-switch,
+#settingsOverlay .settings-info-row,
+#settingsOverlay .settings-metric,
+#settingsOverlay .settings-note,
+#settingsOverlay .settings-action,
+#settingsOverlay .settings-field select,
+#settingsOverlay .settings-field input:not([type="range"]),
+#settingsOverlay .settings-field textarea,
+#settingsOverlay button.icon-btn{
+  background:linear-gradient(125deg,
+    color-mix(in srgb,var(--teal) 4%,transparent),
+    color-mix(in srgb,var(--violet) 3%,transparent)) !important;
+  background-color:transparent !important;
+  -webkit-backdrop-filter:blur(20px) saturate(1.7) !important;
+  backdrop-filter:blur(20px) saturate(1.7) !important;
+  border-color:color-mix(in srgb,var(--teal) 23%,transparent) !important;
+}
+#settingsOverlay .settings-tab.active,
+#settingsOverlay .settings-action:active,
+#settingsOverlay .settings-tab:active{
+  background:linear-gradient(125deg,
+    color-mix(in srgb,var(--teal) 12%,transparent),
+    color-mix(in srgb,var(--violet) 9%,transparent)) !important;
+}
+#settingsOverlay .settings-tab:hover,
+#settingsOverlay .settings-action:hover,
+#settingsOverlay button.icon-btn:hover{
+  background:linear-gradient(125deg,
+    color-mix(in srgb,var(--teal) 8%,transparent),
+    color-mix(in srgb,var(--violet) 6%,transparent)) !important;
+}
+:root[data-theme="light"] #settingsOverlay .settings-dialog,
+:root[data-theme="light"] #settingsOverlay .settings-header,
+:root[data-theme="light"] #settingsOverlay .settings-content,
+:root[data-theme="light"] #settingsOverlay .settings-tabs,
+:root[data-theme="light"] #settingsOverlay .settings-page,
+:root[data-theme="light"] #settingsOverlay .settings-footer{
+  background:color-mix(in srgb,#fff 32%,transparent) !important;
+  background-color:color-mix(in srgb,#fff 32%,transparent) !important;
+}
+:root[data-theme="light"] #settingsOverlay .settings-tab,
+:root[data-theme="light"] #settingsOverlay .settings-switch,
+:root[data-theme="light"] #settingsOverlay .settings-info-row,
+:root[data-theme="light"] #settingsOverlay .settings-metric,
+:root[data-theme="light"] #settingsOverlay .settings-note,
+:root[data-theme="light"] #settingsOverlay .settings-action,
+:root[data-theme="light"] #settingsOverlay .settings-field select,
+:root[data-theme="light"] #settingsOverlay .settings-field input:not([type="range"]),
+:root[data-theme="light"] #settingsOverlay .settings-field textarea,
+:root[data-theme="light"] #settingsOverlay button.icon-btn{
+  background:linear-gradient(125deg,
+    color-mix(in srgb,var(--teal) 4%,transparent),
+    color-mix(in srgb,var(--violet) 3%,transparent)) !important;
+  background-color:transparent !important;
+  border-color:color-mix(in srgb,var(--violet) 18%,transparent) !important;
+}
+:root[data-theme="light"] #settingsOverlay .settings-tab.active,
+:root[data-theme="light"] #settingsOverlay .settings-action:active{
+  background:linear-gradient(125deg,
+    color-mix(in srgb,var(--teal) 11%,transparent),
+    color-mix(in srgb,var(--violet) 8%,transparent)) !important;
+}
+
 </style>
 </head>
 
