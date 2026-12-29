@@ -772,6 +772,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 
       <button class="btn" id="connectPcBtn">اتصال بالجهاز</button>
       <button class="btn ghost" id="passkeySetupBtn" type="button">🔐 تفعيل البصمة / Face ID / Windows Hello</button>
+      <button class="btn ghost" id="passkeyDeleteBtn" type="button">حذف مفاتيح المرور المسجلة</button>
       <button class="btn ghost" id="refreshPcBtn">تحديث</button>
       <button class="btn ghost" id="logoutBtn">تسجيل خروج</button>
     </div>
@@ -1570,6 +1571,8 @@ function onMessage(ev){
     setBusy($('passkeyLoginBtn'),false);
     if(msg.ok && msg.action==='registered'){
       setInfo('تم تفعيل مفتاح المرور بنجاح على هذا الجهاز ✅');
+    }else if(msg.ok && msg.action==='deleted'){
+      setInfo('تم حذف مفاتيح المرور من الحساب. يمكنك الدخول بكلمة المرور كالمعتاد.');
     }else if(!msg.ok){
       const passkeyReasons={no_passkey:'ما فيه مفتاح مرور مسجل لهذا الحساب. سجّل الدخول بالطريقة المعتادة وفعّله من داخل حسابك.',challenge_expired:'انتهت مهلة التحقق، حاول مرة ثانية.',verification_failed:'تعذر التحقق من مفتاح المرور. حاول مرة ثانية.',passkey_unavailable:'ميزة مفاتيح المرور غير متاحة حاليًا على السيرفر.',not_logged_in:'سجّل دخولك أولاً.'};
       setErr(passkeyReasons[msg.reason]||'تعذر إكمال عملية مفتاح المرور.');
@@ -1975,6 +1978,11 @@ function submitLogin(){
 $('loginBtn').addEventListener('click',submitLogin);
 $('passkeyLoginBtn').addEventListener('click',startPasskeyLogin);
 $('passkeySetupBtn').addEventListener('click',startPasskeyRegistration);
+$('passkeyDeleteBtn').addEventListener('click',()=>{
+  if(!window.confirm('سيتم حذف جميع مفاتيح المرور المرتبطة بحسابك. هل تريد المتابعة؟')) return;
+  setErr('');setInfo('جاري حذف مفاتيح المرور…');
+  send({type:'passkey_delete'});
+});
 ['loginUser','loginPass'].forEach(id=>$(id).addEventListener('keydown',e=>{
   if(e.key==='Enter'){e.preventDefault();submitLogin();}
 }));
