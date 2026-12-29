@@ -1175,6 +1175,32 @@ textarea::placeholder,
   box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 16%,transparent),inset 0 1px 0 rgba(255,255,255,.14) !important;
 }
 
+
+/* Settings controls: remove flat grey fill and match the site's teal/violet glass */
+.settings-field select,
+.settings-field input:not([type="color"]),
+.settings-field input[type="color]{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--teal) 9%,var(--field-surface,rgba(255,255,255,.08))),
+    color-mix(in srgb,var(--violet) 7%,var(--field-surface,rgba(255,255,255,.08)))) !important;
+  color:var(--text) !important;
+  border:1px solid color-mix(in srgb,var(--teal) 26%,var(--panel-b)) !important;
+  border-radius:13px !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur,18px)) saturate(1.55) !important;
+  backdrop-filter:blur(var(--glass-blur,18px)) saturate(1.55) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.06) !important;
+}
+:root[data-theme="light"] .settings-field select,
+:root[data-theme="light"] .settings-field input:not([type="color"]),
+:root[data-theme="light"] .settings-field input[type="color"]{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--teal) 8%,rgba(255,255,255,.72)),
+    color-mix(in srgb,var(--violet) 6%,rgba(255,255,255,.72))) !important;
+  border-color:rgba(38,55,82,.16) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 6px 18px rgba(35,52,78,.055) !important;
+}
+.settings-field select option{background:var(--bg2);color:var(--text);}
+
 </style>
 </head>
 
