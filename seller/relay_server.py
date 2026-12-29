@@ -770,6 +770,8 @@ async def on_passkey_login_start(ws, ip, msg):
     if not row:
         record("fail", ip)
         return await _passkey_error(ws, "bad_credentials")
+    if locked(row["code"]):
+        return await _passkey_error(ws, "locked")
     ok, reason = ldb.usable(row)
     if not ok:
         return await _passkey_error(ws, reason)
