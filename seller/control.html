@@ -1001,6 +1001,54 @@ button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{
 :root[data-theme="light"] .sheet-overlay{background:rgba(28,39,58,.28);}
 :root[data-theme="light"] .sheet-handle{background:rgba(35,52,78,.22);}
 :root[data-theme="light"] .monitor-select option{background:#fff;color:var(--text);}
+
+/* حقول الإدخال بنفس لوحة ألوان الثيم بدل الرمادي الافتراضي */
+:root{
+  --input-bg:rgba(255,255,255,.055);
+  --input-border:rgba(255,255,255,.12);
+  --input-placeholder:#8a93a6;
+}
+:root[data-theme="light"]{
+  --input-bg:rgba(255,255,255,.72);
+  --input-border:rgba(38,55,82,.16);
+  --input-placeholder:#758198;
+}
+.field,
+.kb-input,
+.appearance-option select,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+textarea,
+select{
+  background-color:var(--input-bg);
+  border-color:var(--input-border);
+  color:var(--text);
+}
+.field:focus-within,
+.kb-input:focus,
+.appearance-option select:focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+textarea:focus,
+select:focus{
+  border-color:color-mix(in srgb,var(--teal) 52%,var(--input-border));
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 12%,transparent);
+  outline:none;
+}
+input::placeholder,
+textarea::placeholder,
+.field input::placeholder{
+  color:var(--input-placeholder);
+  opacity:1;
+}
+:root[data-theme="light"] .field,
+:root[data-theme="light"] .kb-input,
+:root[data-theme="light"] .appearance-option select,
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] select{
+  background-color:var(--input-bg);
+  border-color:var(--input-border);
+  color:var(--text);
+}
 </style>
 </head>
 
