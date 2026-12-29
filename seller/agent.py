@@ -33,9 +33,9 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.17"  # DXcam NumPy processor; avoids cv2 runtime dependency
-# Rebuild the same v1.2.17 release with cursor visibility and stream diagnostics.
-# v1.2.16 OpenCV DXcam packaging fix
+APP_VERSION = "1.2.18"  # Robust loopback audio device selection
+# v1.2.18: prioritize SteelSeries Sonar Gaming and fall back across Windows playback loopbacks.
+# v1.2.17 DXcam NumPy processor fix.
 
 
 # =========================================================
@@ -620,25 +620,60 @@ async def frame_sender(ws):
 # AUTOMATIC AUDIO DEVICE DETECTION
 # =========================================================
 
-def get_default_loopback():
+def get_default_loopback(excluded_names=()):
     """
-    يكتشف جهاز الإخراج الافتراضي في ويندوز
-    ويحوّله إلى جهاز Loopback لالتقاط الصوت.
+    يختار جهاز إخراج ويندوز ويلتقط صوته عبر WASAPI loopback.
+    يعطي أولوية لقناة SteelSeries Sonar Gaming إن كانت موجودة،
+    ثم يجرب الجهاز الافتراضي وبقية أجهزة الإخراج كبدائل.
     """
+    excluded = {str(name).casefold() for name in excluded_names}
+    errors = []
+    speakers = []
 
-    speaker = sc.default_speaker()
+    try:
+        speakers = list(sc.all_speakers())
+    except Exception as exc:
+        errors.append("enumerate speakers: " + str(exc))
 
-    if speaker is None:
-        raise RuntimeError(
-            "No default Windows playback device found"
-        )
+    try:
+        default_speaker = sc.default_speaker()
+    except Exception as exc:
+        default_speaker = None
+        errors.append("default speaker: " + str(exc))
 
-    microphone = sc.get_microphone(
-        id=str(speaker.name),
-        include_loopback=True
+    preferred = [
+        speaker for speaker in speakers
+        if "steelseries" in str(speaker.name).casefold()
+        and ("gaming" in str(speaker.name).casefold()
+             or "game" in str(speaker.name).casefold())
+    ]
+
+    candidates = preferred + ([default_speaker] if default_speaker else []) + speakers
+    seen = set()
+
+    for speaker in candidates:
+        if speaker is None:
+            continue
+        name = str(getattr(speaker, "name", "")).strip()
+        key = name.casefold()
+        if not name or key in seen or key in excluded:
+            continue
+        seen.add(key)
+
+        try:
+            loopback = sc.get_microphone(
+                id=name,
+                include_loopback=True
+            )
+            return loopback, name
+        except Exception as exc:
+            errors.append(name + ": " + str(exc))
+
+    detail = "; ".join(errors[-4:])
+    raise RuntimeError(
+        "No usable Windows playback loopback device found"
+        + (": " + detail if detail else "")
     )
-
-    return microphone, str(speaker.name)
 
 
 # =========================================================
@@ -646,141 +681,98 @@ def get_default_loopback():
 # =========================================================
 
 async def audio_sender(ws):
-
     microphone = None
     current_device = None
-
+    failed_devices = set()
     last_device_check = 0
     device_check_interval = 2
-
     sample_rate = 16000
     frame_samples = 640
-
     last_error = None
+    ready_device = None
 
-    print(
-        "[AUDIO] Automatic audio detection started",
-        flush=True
-    )
+    print("[AUDIO] Automatic audio detection started", flush=True)
 
     while not ws.closed:
-
         if not audio_streaming["on"]:
-
             microphone = None
             current_device = None
-
+            failed_devices.clear()
+            last_error = None
+            ready_device = None
             await asyncio.sleep(0.1)
             continue
 
         try:
-
             now = asyncio.get_running_loop().time()
 
-            # اكتشاف جهاز الصوت الافتراضي كل ثانيتين
-            if (
-                microphone is None
-                or now - last_device_check >= device_check_interval
-            ):
-
+            if microphone is None or now - last_device_check >= device_check_interval:
                 last_device_check = now
+                new_microphone, new_device = await asyncio.to_thread(
+                    get_default_loopback,
+                    tuple(failed_devices)
+                )
 
-                try:
-                    new_microphone, new_device = await asyncio.to_thread(
-                        get_default_loopback
-                    )
-
-                    # إذا تغير جهاز الإخراج نستخدم الجهاز الجديد
-                    if (
-                        microphone is None
-                        or new_device != current_device
-                    ):
-
-                        microphone = new_microphone
-                        current_device = new_device
-
-                        print(
-                            "[AUDIO] Output device:",
-                            current_device,
-                            flush=True
-                        )
-
-                except Exception as e:
-
-                    microphone = None
-                    current_device = None
-
-                    if str(e) != last_error:
-                        print(
-                            "[AUDIO] Device detection error:",
-                            e,
-                            flush=True
-                        )
-
-                        last_error = str(e)
-
-                    await asyncio.sleep(1)
-                    continue
+                if microphone is None or new_device != current_device:
+                    microphone = new_microphone
+                    current_device = new_device
+                    print("[AUDIO] Output device:", current_device, flush=True)
+                    await ws.send_json({
+                        "type": "audio_status",
+                        "status": "ready",
+                        "device": current_device
+                    })
+                    ready_device = current_device
 
             if microphone is None:
                 await asyncio.sleep(0.5)
                 continue
 
-            # التقاط الصوت في Thread حتى لا يتوقف الاتصال
             audio = await asyncio.to_thread(
                 microphone.record,
                 samplerate=sample_rate,
                 numframes=frame_samples
             )
 
-            if not audio_streaming["on"]:
+            if not audio_streaming["on"] or audio is None or len(audio) == 0:
                 continue
 
-            if audio is None or len(audio) == 0:
-                continue
-
-            audio = np.asarray(
-                audio,
-                dtype=np.float32
-            )
-
-            # تحويل الصوت إلى قناة واحدة Mono
-            if audio.ndim > 1:
-                mono = audio.mean(axis=1)
-            else:
-                mono = audio
-
-            # تحويل الصوت إلى PCM 16-bit
-            pcm = np.clip(
-                mono * 32767,
-                -32768,
-                32767
-            ).astype("<i2")
+            audio = np.asarray(audio, dtype=np.float32)
+            mono = audio.mean(axis=1) if audio.ndim > 1 else audio
+            pcm = np.clip(mono * 32767, -32768, 32767).astype("<i2")
 
             await ws.send_json({
                 "type": "audio_frame",
-                "data": base64.b64encode(
-                    pcm.tobytes()
-                ).decode("ascii"),
+                "data": base64.b64encode(pcm.tobytes()).decode("ascii"),
                 "rate": sample_rate,
                 "channels": 1
             })
-
             last_error = None
 
         except asyncio.CancelledError:
             raise
 
-        except Exception as e:
+        except Exception as exc:
+            error_text = str(exc)[:180]
+            print("[AUDIO] Capture error:", error_text, flush=True)
 
-            print(
-                "[AUDIO] Capture error:",
-                e,
-                flush=True
-            )
+            if current_device:
+                failed_devices.add(current_device.casefold())
 
             microphone = None
             current_device = None
+            ready_device = None
+
+            if error_text != last_error:
+                try:
+                    await ws.send_json({
+                        "type": "audio_status",
+                        "status": "error",
+                        "error": error_text
+                    })
+                except Exception:
+                    pass
+                last_error = error_text
 
             await asyncio.sleep(1)
 
