@@ -1,5 +1,5 @@
 name: Build and Publish Agent
-# Release build trigger: v1.2.9 [release]
+# Release build trigger: v1.2.15 NVENC-first hardware H.264 [release]
 on:
   push:
     branches:
