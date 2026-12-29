@@ -1278,7 +1278,7 @@ function bytesToB64url(buffer){
   const bytes=new Uint8Array(buffer);
   let raw='';
   for(let i=0;i<bytes.length;i++) raw+=String.fromCharCode(bytes[i]);
-  return btoa(raw).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+  return btoa(raw).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
 function publicKeyOptions(json){
   const o=JSON.parse(json);
