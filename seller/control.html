@@ -832,6 +832,70 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   -webkit-backdrop-filter:none !important;
 }
 
+
+/* iOS-inspired Liquid Glass — consistent across the entire interface */
+:root{
+  --glass-strength:50;
+  --glass-alpha-dark:82%;
+  --glass-alpha-light:78%;
+  --glass-blur:16px;
+  --glass-edge:rgba(255,255,255,.20);
+}
+:root[data-theme="light"]{
+  --glass-alpha-light:76%;
+  --glass-edge:rgba(255,255,255,.78);
+}
+.glass,
+.statusbar,
+.dock,
+#touchpad,
+.click-btn,
+.sheet,
+.power-item,
+.appearance-panel,
+#settingsOverlay .settings-card,
+#settingsOverlay .settings-content,
+#settingsOverlay .settings-nav{
+  background-color:color-mix(in srgb,var(--bg2) var(--glass-alpha-dark),transparent) !important;
+  border:1px solid color-mix(in srgb,var(--panel-b) 70%,var(--glass-edge)) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.55) !important;
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.55) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 10px 30px rgba(0,0,0,.10);
+}
+:root[data-theme="light"] .glass,
+:root[data-theme="light"] .statusbar,
+:root[data-theme="light"] .dock,
+:root[data-theme="light"] #touchpad,
+:root[data-theme="light"] .click-btn,
+:root[data-theme="light"] .sheet,
+:root[data-theme="light"] .power-item,
+:root[data-theme="light"] .appearance-panel,
+:root[data-theme="light"] #settingsOverlay .settings-card,
+:root[data-theme="light"] #settingsOverlay .settings-content,
+:root[data-theme="light"] #settingsOverlay .settings-nav{
+  background-color:color-mix(in srgb,#fff var(--glass-alpha-light),transparent) !important;
+  border-color:rgba(28,43,67,.12) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.82),0 10px 28px rgba(28,43,67,.07);
+}
+.glass::after,.statusbar::after,.dock::after,.power-item::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(145deg,rgba(255,255,255,.10),transparent 42%);
+  opacity:.65;
+}
+.glass,.statusbar,.dock,.power-item{position:relative;isolation:isolate}
+.field.glass{background-color:color-mix(in srgb,var(--bg2) var(--glass-alpha-dark),transparent)!important}
+:root[data-theme="light"] .field.glass{background-color:color-mix(in srgb,#fff var(--glass-alpha-light),transparent)!important}
+.appearance-toggle,.icon-btn,.btn.ghost,.monitor-select,.kb-input{
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.4);
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.4);
+}
+button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{
+  transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease,backdrop-filter .22s ease;
+}
+@media(prefers-reduced-motion:reduce){
+  button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{transition:none!important}
+}
+
 </style>
 </head>
 
@@ -1587,9 +1651,13 @@ function readLocalAppearance(){try{return JSON.parse(localStorage.getItem(APPEAR
 let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
 function setGlassEffect(sliderValue){
   const glass=Math.max(0,Math.min(100,Number(sliderValue)));
-  document.documentElement.style.setProperty('--glass-level',glass);
-  document.documentElement.style.setProperty('--glass-opacity-percent',(100-glass)+'%');
-  document.documentElement.style.setProperty('--glass-blur','0px');
+  const root=document.documentElement;
+  /* 0 = سطح واضح وثابت، 100 = زجاج أكثر شفافية؛ لا يصل أبدًا للاختفاء */
+  root.style.setProperty('--glass-strength',glass);
+  root.style.setProperty('--glass-alpha-dark',(94-glass*.22)+'%');
+  root.style.setProperty('--glass-alpha-light',(91-glass*.20)+'%');
+  root.style.setProperty('--glass-blur',(8+glass*.16)+'px');
+  root.style.setProperty('--glass-progress',glass+'%');
 }
 function applyAppearance(prefs){
   appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
@@ -2456,8 +2524,9 @@ $('accentChoice').addEventListener('change',saveAppearance);
 $('glassChoice').addEventListener('input',()=>{
   const value=Number($('glassChoice').value);
   appearance.glass=value;
+  $('settingsGlass').value=value;
+  $('settingsGlassValue').textContent=value+'%';
   setGlassEffect(value);
-  document.documentElement.style.setProperty('--glass-progress',value+'%');
   $('glassValue').textContent=value+'%';
   try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify({...appearance,theme:$('themeChoice').value,accent:$('accentChoice').value}));}catch(e){}
   clearTimeout(window.__glassSaveTimer);
