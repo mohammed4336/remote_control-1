@@ -34,6 +34,7 @@ except Exception:
     pystray = None
 
 APP_VERSION = "1.2.17"  # DXcam NumPy processor; avoids cv2 runtime dependency
+# Rebuild the same v1.2.17 release with cursor visibility and stream diagnostics.
 # v1.2.16 OpenCV DXcam packaging fix
 
 
