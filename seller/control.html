@@ -781,10 +781,8 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
               <option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
             </select>
           </label>
-          <label style="flex:1;min-width:130px">اللون الرئيسي
-            <select id="accentChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
-              <option value="#57f0c9">تركواز</option><option value="#8b7fff">بنفسجي</option><option value="#4da3ff">أزرق</option><option value="#ff7ab6">وردي</option><option value="#ffb454">برتقالي</option><option value="#7bd88f">أخضر</option>
-            </select>
+          <label style="flex:1;min-width:130px">اختر لونك
+            <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختيار لون الواجهة" style="display:block;width:100%;height:42px;margin-top:5px;padding:4px;border-radius:10px;background:var(--bg2);border:1px solid var(--panel-b);cursor:pointer">
           </label>
         </div>
         <div style="font-size:11px;color:var(--muted);margin-top:8px">تُحفظ اختياراتك في حسابك وتنتقل معك عند تسجيل الدخول من جهاز آخر.</div>
