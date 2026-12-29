@@ -206,6 +206,17 @@ def init_db():
             if col not in have:
                 c.execute(f"ALTER TABLE licenses ADD COLUMN {col} TEXT")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_license_username ON licenses(username)")
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS passkeys(
+                credential_id TEXT PRIMARY KEY,
+                code TEXT NOT NULL,
+                public_key TEXT NOT NULL,
+                sign_count INTEGER NOT NULL DEFAULT 0,
+                transports TEXT NOT NULL DEFAULT '[]',
+                created_at INTEGER NOT NULL
+            )
+        """)
+        c.execute("CREATE INDEX IF NOT EXISTS idx_passkeys_code ON passkeys(code)")
     _cloud_dirty()
 
 
@@ -480,3 +491,46 @@ def check_agent_token(row, token):
 def set_contact(code, channel, contact):
     with db() as c:
         c.execute("UPDATE licenses SET channel=?, contact=? WHERE code=?", (channel, contact, code))
+
+
+
+# ---------------------------------------------------------------- Passkeys / WebAuthn
+def add_passkey(credential_id, code, public_key, sign_count, transports=None):
+    import json
+    with db() as c:
+        c.execute(
+            "INSERT INTO passkeys(credential_id,code,public_key,sign_count,transports,created_at) VALUES(?,?,?,?,?,?)",
+            (credential_id, code, public_key, int(sign_count), json.dumps(transports or []), int(time.time()))
+        )
+
+
+def get_passkeys(code):
+    import json
+    with db() as c:
+        rows = c.execute(
+            "SELECT credential_id,public_key,sign_count,transports FROM passkeys WHERE code=?",
+            (code,)
+        ).fetchall()
+    out = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["transports"] = json.loads(item.get("transports") or "[]")
+        except Exception:
+            item["transports"] = []
+        out.append(item)
+    return out
+
+
+def update_passkey_counter(credential_id, sign_count):
+    with db() as c:
+        cur = c.execute(
+            "UPDATE passkeys SET sign_count=? WHERE credential_id=?",
+            (int(sign_count), credential_id)
+        )
+        return cur.rowcount > 0
+
+
+def delete_passkeys(code):
+    with db() as c:
+        c.execute("DELETE FROM passkeys WHERE code=?", (code,))
