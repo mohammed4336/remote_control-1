@@ -101,8 +101,8 @@ body{
   border-color:var(--panel-b) !important;
   background:color-mix(in srgb,var(--panel) var(--glass-opacity-percent,100%),transparent) !important;
   border-color:color-mix(in srgb,var(--panel-b) var(--glass-opacity-percent,100%),transparent) !important;
-  backdrop-filter:none !important;
-  -webkit-backdrop-filter:none !important;
+  backdrop-filter:blur(var(--glass-blur,16px)) saturate(1.45) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur,16px)) saturate(1.45) !important;
 }
 
 /* شاشة الاتصال */
@@ -915,6 +915,92 @@ button,.glass,.statusbar,.dock,.click-btn,.power-item,.sheet,.appearance-panel{
   background-color:color-mix(in srgb,#fff var(--glass-alpha-light),transparent);
 }
 
+
+
+/* توحيد Liquid Glass وتباين النصوص في الوضعين */
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f3f6fb;
+  --bg2:rgba(255,255,255,.88);
+  --panel:rgba(255,255,255,.78);
+  --panel-b:rgba(38,55,82,.16);
+  --text:#182338;
+  --muted:#64728a;
+  --light-surface:rgba(255,255,255,.72);
+  --light-border:rgba(35,52,78,.15);
+}
+:root[data-theme="dark"]{color-scheme:dark;}
+:root[data-theme="light"] body{
+  color:var(--text);
+  background:
+    radial-gradient(1100px 650px at 12% -12%,color-mix(in srgb,var(--teal) 16%,transparent),transparent 64%),
+    radial-gradient(900px 620px at 110% 8%,rgba(139,127,255,.09),transparent 62%),
+    var(--bg);
+}
+:root[data-theme="light"] .glass{
+  box-shadow:0 8px 28px rgba(35,52,78,.055);
+}
+:root[data-theme="light"] .appearance-panel,
+:root[data-theme="light"] .sheet,
+:root[data-theme="light"] .power-item,
+:root[data-theme="light"] .kb-key,
+:root[data-theme="light"] .click-btn,
+:root[data-theme="light"] .dock,
+:root[data-theme="light"] .statusbar{
+  color:var(--text);
+  border-color:var(--light-border);
+}
+:root[data-theme="light"] .appearance-panel,
+:root[data-theme="light"] .sheet,
+:root[data-theme="light"] .power-item,
+:root[data-theme="light"] .kb-key,
+:root[data-theme="light"] .click-btn,
+:root[data-theme="light"] .dock,
+:root[data-theme="light"] .statusbar,
+:root[data-theme="light"] .icon-btn{
+  background:var(--light-surface);
+}
+:root[data-theme="light"] .status-title,
+:root[data-theme="light"] .pad-hint b,
+:root[data-theme="light"] .power-item .lbl,
+:root[data-theme="light"] .appearance-heading,
+:root[data-theme="light"] .appearance-option,
+:root[data-theme="light"] .kb-key,
+:root[data-theme="light"] .click-btn,
+:root[data-theme="light"] .dock-btn{
+  color:var(--text);
+}
+:root[data-theme="light"] .status-sub,
+:root[data-theme="light"] .pad-hint,
+:root[data-theme="light"] .dock-btn .lb,
+:root[data-theme="light"] .appearance-help,
+:root[data-theme="light"] .appearance-save-state,
+:root[data-theme="light"] .field label{
+  color:var(--muted);
+}
+:root[data-theme="light"] .appearance-option select,
+:root[data-theme="light"] .appearance-option input[type="color"],
+:root[data-theme="light"] .monitor-select,
+:root[data-theme="light"] .kb-input,
+:root[data-theme="light"] .field{
+  background:rgba(255,255,255,.82);
+  color:var(--text);
+  border-color:var(--light-border);
+}
+:root[data-theme="light"] .appearance-option select option{background:#fff;color:#182338;}
+:root[data-theme="light"] .btn.ghost{color:var(--text);border-color:var(--light-border);}
+:root[data-theme="light"] .click-btn:active,
+:root[data-theme="light"] .dock-btn:active,
+:root[data-theme="light"] .kb-key:active{background:color-mix(in srgb,var(--teal) 15%,white);}
+:root[data-theme="light"] .toast{
+  background:rgba(255,255,255,.96);
+  color:var(--text);
+  border-color:var(--light-border);
+  box-shadow:0 8px 28px rgba(35,52,78,.12);
+}
+:root[data-theme="light"] .sheet-overlay{background:rgba(28,39,58,.28);}
+:root[data-theme="light"] .sheet-handle{background:rgba(35,52,78,.22);}
+:root[data-theme="light"] .monitor-select option{background:#fff;color:var(--text);}
 </style>
 </head>
 
