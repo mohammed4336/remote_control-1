@@ -34,7 +34,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.24"  # Single Windows default-output loopback for clean audio
+APP_VERSION = "1.2.25"  # Live-refresh pairing QR when the one-time code rotates
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -886,6 +886,7 @@ def show_pair_code(code, ttl, pair_url=""):
     PAIRING_DATA.update({
         "code": str(code),
         "ttl": max(0, int(ttl)),
+        "expires_at": time.time() + max(0, int(ttl)),
         "url": str(pair_url or "")
     })
     pretty = f"{str(code)[:4]} - {str(code)[4:]}"
@@ -1400,7 +1401,15 @@ async def run(
 
 TRAY_ICON = None
 QR_WINDOW_LOCK = threading.Lock()
-PAIRING_DATA = {"code": "", "ttl": 0, "url": ""}
+PAIRING_DATA = {"code": "", "ttl": 0, "expires_at": 0, "url": ""}
+QR_WINDOW_STATE = {
+    "root": None,
+    "image_label": None,
+    "code_label": None,
+    "ttl_label": None,
+    "photo": None,
+    "signature": None,
+}
 
 
 def register_startup():
@@ -1423,8 +1432,9 @@ def register_startup():
 
 
 def show_qr_window(code, ttl, pair_url):
-    """Show one pairing QR window; the latest code can be reopened from the tray."""
+    """Show one pairing QR and refresh it live whenever the one-time code rotates."""
     if not QR_WINDOW_LOCK.acquire(blocking=False):
+        # The open window polls PAIRING_DATA, so renewed codes replace stale QR images.
         return
 
     def display():
@@ -1433,6 +1443,7 @@ def show_qr_window(code, ttl, pair_url):
             import tkinter as tk
             from tkinter import ttk
             import qrcode
+            from PIL import ImageTk
 
             root = tk.Tk()
             root.title("Remote Control - Link this computer")
@@ -1440,30 +1451,92 @@ def show_qr_window(code, ttl, pair_url):
             root.attributes("-topmost", True)
             frame = ttk.Frame(root, padding=18)
             frame.pack()
-            ttk.Label(frame, text="امسح الرمز بالجوال لربط الكمبيوتر",
-                      font=("Segoe UI", 12, "bold")).pack(pady=(0, 10))
+            ttk.Label(
+                frame,
+                text="امسح الرمز بالجوال لربط الكمبيوتر",
+                font=("Segoe UI", 12, "bold")
+            ).pack(pady=(0, 10))
 
-            qr = qrcode.QRCode(box_size=7, border=2)
-            qr.add_data(pair_url)
-            qr.make(fit=True)
-            qr_image = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-            from PIL import ImageTk
-            photo = ImageTk.PhotoImage(qr_image)
-            image_label = ttk.Label(frame, image=photo)
-            image_label.image = photo
+            image_label = ttk.Label(frame)
             image_label.pack()
-
-            ttk.Label(frame, text=f"رمز احتياطي: {code[:4]} - {code[4:]}",
-                      font=("Segoe UI", 10)).pack(pady=(10, 2))
-            ttk.Label(frame, text=f"صالح لمدة {max(1, ttl // 60)} دقيقة").pack()
-            ttk.Label(frame, text="بعد الربط يمكنك إغلاق هذه النافذة؛ سيبقى البرنامج بالخلفية.",
-                      wraplength=330).pack(pady=(8, 0))
+            code_label = ttk.Label(frame, font=("Segoe UI", 10))
+            code_label.pack(pady=(10, 2))
+            ttl_label = ttk.Label(frame)
+            ttl_label.pack()
+            ttk.Label(
+                frame,
+                text="بعد الربط يمكنك إغلاق هذه النافذة؛ سيبقى البرنامج بالخلفية.",
+                wraplength=330
+            ).pack(pady=(8, 0))
             ttk.Button(frame, text="إخفاء", command=root.destroy).pack(pady=(12, 0))
+
+            QR_WINDOW_STATE.update({
+                "root": root,
+                "image_label": image_label,
+                "code_label": code_label,
+                "ttl_label": ttl_label,
+                "photo": None,
+                "signature": None,
+            })
+
+            def refresh_display():
+                try:
+                    if not root.winfo_exists():
+                        return
+
+                    data = dict(PAIRING_DATA)
+                    current_code = str(data.get("code", ""))
+                    current_url = str(data.get("url", ""))
+                    signature = (current_code, current_url)
+
+                    if current_code and current_url and signature != QR_WINDOW_STATE.get("signature"):
+                        qr = qrcode.QRCode(box_size=7, border=2)
+                        qr.add_data(current_url)
+                        qr.make(fit=True)
+                        qr_image = qr.make_image(
+                            fill_color="black",
+                            back_color="white"
+                        ).convert("RGB")
+                        photo = ImageTk.PhotoImage(qr_image, master=root)
+                        image_label.configure(image=photo)
+                        image_label.image = photo
+                        QR_WINDOW_STATE["photo"] = photo
+                        QR_WINDOW_STATE["signature"] = signature
+                        code_label.configure(
+                            text=f"رمز الربط: {current_code[:4]} - {current_code[4:]}"
+                        )
+
+                    remaining = max(
+                        0,
+                        int(float(data.get("expires_at", 0)) - time.time())
+                    )
+                    if remaining:
+                        ttl_label.configure(
+                            text=f"صالح لمدة {remaining // 60} دقيقة و{remaining % 60} ثانية"
+                        )
+                    else:
+                        ttl_label.configure(
+                            text="انتهت صلاحية الرمز — جاري انتظار رمز جديد"
+                        )
+
+                    root.after(1000, refresh_display)
+                except Exception as exc:
+                    print("[PAIR] QR refresh error:", exc, flush=True)
+
             root.protocol("WM_DELETE_WINDOW", root.destroy)
+            refresh_display()
             root.mainloop()
         except Exception as exc:
             print("[TRAY] QR window error:", exc, flush=True)
         finally:
+            QR_WINDOW_STATE.update({
+                "root": None,
+                "image_label": None,
+                "code_label": None,
+                "ttl_label": None,
+                "photo": None,
+                "signature": None,
+            })
             QR_WINDOW_LOCK.release()
 
     threading.Thread(target=display, daemon=True, name="PairingQR").start()
