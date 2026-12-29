@@ -754,6 +754,10 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 :root[data-theme="light"] .settings-overlay{background:rgba(20,30,45,.42)}
 @media(max-width:520px){.settings-overlay{padding:0;align-items:flex-end}.settings-dialog{max-height:94dvh;border-radius:22px 22px 0 0}.settings-header{padding:15px}.settings-content{padding:15px}.settings-tabs{padding:10px}.settings-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
 
+
+/* منع تداخل زر الإعدادات مع شريط الحالة وزر قطع الاتصال */
+#controlScreen .statusbar{padding-inline-start:64px;}
+#controlScreen.expanded-view .statusbar{padding-inline-start:64px;}
 </style>
 </head>
 
