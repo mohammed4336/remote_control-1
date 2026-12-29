@@ -39,6 +39,9 @@ class DesktopVideoTrack(VideoStreamTrack):
         self._last_capture = 0.0
         self._video_pts = 0
         self._video_started = None
+        self._frame_index = 0
+        self._fps_window_started = 0.0
+        self._fps_window_frames = 0
 
     def _start_camera(self):
         try:
@@ -81,8 +84,6 @@ class DesktopVideoTrack(VideoStreamTrack):
             else:
                 image = ImageGrab.grab(all_screens=True)
             image = image.convert("RGB")
-            target_h = max(1, int(image.height * self.width / image.width))
-            image = image.resize((self.width, target_h))
             frame = np.asarray(image, dtype=np.uint8)
         else:
             frame = np.asarray(frame)
@@ -95,8 +96,33 @@ class DesktopVideoTrack(VideoStreamTrack):
                     Image.fromarray(frame).resize((self.width, target_h)),
                     dtype=np.uint8,
                 )
+        # Always deliver a real 1920x1080 frame. Preserve the monitor aspect
+        # ratio and letterbox instead of stretching or silently downscaling.
+        frame = self._fit_1080p(frame)
         self._last_capture = time.monotonic()
         return np.ascontiguousarray(frame, dtype=np.uint8)
+
+    @staticmethod
+    def _fit_1080p(frame):
+        frame = np.ascontiguousarray(frame, dtype=np.uint8)
+        source_h, source_w = frame.shape[:2]
+        if source_w == 1920 and source_h == 1080:
+            return frame
+        scale = min(1920 / max(1, source_w), 1080 / max(1, source_h))
+        target_w = max(1, min(1920, int(round(source_w * scale))))
+        target_h = max(1, min(1080, int(round(source_h * scale))))
+        from PIL import Image
+        resized = np.asarray(
+            Image.fromarray(frame).resize(
+                (target_w, target_h), Image.Resampling.BILINEAR
+            ),
+            dtype=np.uint8,
+        )
+        output = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        left = (1920 - target_w) // 2
+        top = (1080 - target_h) // 2
+        output[top:top + target_h, left:left + target_w] = resized
+        return output
 
     def _draw_cursor(self, frame):
         if not self.monitor_rect:
@@ -123,26 +149,40 @@ class DesktopVideoTrack(VideoStreamTrack):
             return frame
 
     async def recv(self):
-        # aiortc's base VideoStreamTrack is fixed at 30 FPS. Use a 90 kHz
-        # media clock so the selected 30/60 FPS target is honored.
-        interval = 90000 // self.fps
+        # Pace frames at the requested rate, but timestamp them from real
+        # elapsed wall time so slow capture/encoding cannot create fake 60 FPS.
         if self._video_started is None:
             self._video_started = time.monotonic()
+            self._fps_window_started = self._video_started
         else:
-            self._video_pts += interval
-            deadline = self._video_started + (self._video_pts / 90000)
+            self._frame_index += 1
+            deadline = self._video_started + (self._frame_index / self.fps)
             delay = deadline - time.monotonic()
             if delay > 0:
                 await asyncio.sleep(delay)
 
-        pts = self._video_pts
-        time_base = Fraction(1, 90000)
-        # DXcam runs its own capture thread; only the newest frame is read.
         frame = await asyncio.to_thread(self._capture)
         frame = self._draw_cursor(frame)
+        now = time.monotonic()
+        self._video_pts = max(
+            self._video_pts + 1,
+            int((now - self._video_started) * 90000),
+        )
+        self._fps_window_frames += 1
+        elapsed = now - self._fps_window_started
+        if elapsed >= 5.0:
+            actual_fps = self._fps_window_frames / elapsed
+            log.info(
+                "Actual video output: %.1f FPS, %dx%d, capture=%s",
+                actual_fps, frame.shape[1], frame.shape[0],
+                "DXcam" if self._dxcam else "ImageGrab",
+            )
+            self._fps_window_started = now
+            self._fps_window_frames = 0
+
         video = VideoFrame.from_ndarray(np.ascontiguousarray(frame), format="rgb24")
-        video.pts = pts
-        video.time_base = time_base
+        video.pts = self._video_pts
+        video.time_base = Fraction(1, 90000)
         return video
 
     def stop(self):
