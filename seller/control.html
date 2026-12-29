@@ -1040,6 +1040,8 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <h3>المظهر والتخصيص</h3>
         <label class="settings-field">وضع العرض<select id="settingsTheme"><option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
         <label class="settings-field">اللون الرئيسي<input id="settingsAccent" type="color" value="#57f0c9"></label>
+        <label class="settings-field">قوة التأثير الزجاجي <output id="settingsGlassValue">50%</output><input id="settingsGlass" type="range" min="0" max="100" step="1" value="50" style="accent-color:var(--teal);padding:0;min-height:30px"></label>
+        <div class="settings-note">حرّك الشريط من 0% لتأثير زجاجي خفيف إلى 100% لتأثير أقوى. تظهر النتيجة مباشرة.</div>
         <button type="button" class="settings-action" id="settingsAppearanceSave">حفظ المظهر</button>
       </section>
       <section class="settings-page" data-settings-page="audio">
@@ -1527,6 +1529,8 @@ function applyAppearance(prefs){
   if($('accentChoice')) $('accentChoice').value=appearance.accent;
   if($('glassChoice')) $('glassChoice').value=glass;
   if($('glassValue')) $('glassValue').textContent=glass+'%';
+  if($('settingsGlass')) $('settingsGlass').value=glass;
+  if($('settingsGlassValue')) $('settingsGlassValue').textContent=glass+'%';
 }
 function requestAppearance(){if(ws&&ws.readyState===1)send({type:'preferences_get'});}
 function saveAppearance(){
@@ -2076,7 +2080,22 @@ $('settingsRemember').addEventListener('change',e=>{if($('keepSignedIn'))$('keep
 $('settingsAutoReconnect').checked=!!controlSettings.autoReconnect;
 $('settingsAutoReconnect').addEventListener('change',e=>{controlSettings.autoReconnect=e.target.checked;saveControlSettings();});
 $('settingsTheme').value=appearance.theme;$('settingsAccent').value=appearance.accent;
-$('settingsAppearanceSave').addEventListener('click',()=>{$('themeChoice').value=$('settingsTheme').value;$('accentChoice').value=$('settingsAccent').value;saveAppearance();showToast('تم حفظ المظهر');});
+$('settingsGlass').value=Number(appearance.glass??50);
+$('settingsGlassValue').textContent=$('settingsGlass').value+'%';
+$('settingsGlass').addEventListener('input',e=>{
+  const value=Number(e.target.value);
+  $('settingsGlassValue').textContent=value+'%';
+  document.documentElement.style.setProperty('--glass-level',value);
+  document.documentElement.style.setProperty('--glass-progress',value+'%');
+  $('glassChoice').value=value;
+});
+$('settingsAppearanceSave').addEventListener('click',()=>{
+  $('themeChoice').value=$('settingsTheme').value;
+  $('accentChoice').value=$('settingsAccent').value;
+  $('glassChoice').value=$('settingsGlass').value;
+  saveAppearance();
+  showToast('تم حفظ المظهر');
+});
 $('settingsVolume').value=controlSettings.volume;
 $('settingsVolumeValue').textContent=controlSettings.volume+'%';
 $('settingsVolume').addEventListener('input',e=>{
