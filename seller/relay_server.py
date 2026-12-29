@@ -14,6 +14,7 @@
 """
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -29,6 +30,21 @@ from aiohttp import web, WSMsgType
 
 import licensedb as ldb
 import otp as otpmod
+
+from webauthn import (
+    generate_registration_options,
+    verify_registration_response,
+    generate_authentication_options,
+    verify_authentication_response,
+)
+from webauthn.helpers import options_to_json
+from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria,
+    ResidentKeyRequirement,
+    UserVerificationRequirement,
+    AttestationConveyancePreference,
+    PublicKeyCredentialDescriptor,
+)
 
 
 PORT = int(os.environ.get("PORT", "8080"))
@@ -53,6 +69,9 @@ ws_info = {}
 otp_state = {}
 
 pending_pairs = {}
+passkey_challenges = {}
+PASSKEY_RP_ID = os.environ.get('PASSKEY_RP_ID', 'remote-control-by-akira.onrender.com').strip().lower()
+PASSKEY_ORIGIN = os.environ.get('PASSKEY_ORIGIN', 'https://remote-control-by-akira.onrender.com').strip().rstrip('/')
 PAIR_TTL = 600
 
 buckets = defaultdict(list)
@@ -652,6 +671,166 @@ async def on_login_verify(ws, ip, msg):
         ldb.get_license(code),
         new_token=token
     )
+
+
+
+
+# ----------------------------------------------------------------
+# Passkeys / WebAuthn
+# ----------------------------------------------------------------
+def _b64e(value):
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+
+
+def _b64d(value):
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+def _passkey_error(ws, reason):
+    return fail(ws, "passkey_result", reason)
+
+
+async def on_passkey_register_start(ws, ip, msg):
+    info = session_of(ws, "authed")
+    if not info:
+        return await _passkey_error(ws, "not_logged_in")
+    row = ldb.get_license(info[0])
+    if not row or not row.get("username"):
+        return await _passkey_error(ws, "account_missing")
+    try:
+        existing = ldb.get_passkeys(info[0])
+        options = generate_registration_options(
+            rp_id=PASSKEY_RP_ID,
+            rp_name="تحكم بعيد",
+            user_id=info[0].encode("utf-8"),
+            user_name=row["username"],
+            user_display_name=row["username"],
+            attestation=AttestationConveyancePreference.NONE,
+            authenticator_selection=AuthenticatorSelectionCriteria(
+                resident_key=ResidentKeyRequirement.PREFERRED,
+                user_verification=UserVerificationRequirement.REQUIRED,
+            ),
+            exclude_credentials=[
+                PublicKeyCredentialDescriptor(id=_b64d(x["credential_id"]))
+                for x in existing
+            ],
+        )
+        passkey_challenges[ws] = {
+            "purpose": "register",
+            "code": info[0],
+            "challenge": options.challenge,
+            "exp": time.time() + 180,
+        }
+        return await reply(ws, "passkey_register_options", options=options_to_json(options))
+    except Exception as e:
+        print("[PASSKEY] registration options failed:", repr(e), flush=True)
+        return await _passkey_error(ws, "passkey_unavailable")
+
+
+async def on_passkey_register_finish(ws, ip, msg):
+    pending = passkey_challenges.pop(ws, None)
+    info = session_of(ws, "authed")
+    if not pending or pending.get("purpose") != "register" or time.time() > pending["exp"]:
+        return await _passkey_error(ws, "challenge_expired")
+    if not info or info[0] != pending["code"]:
+        return await _passkey_error(ws, "not_logged_in")
+    try:
+        verified = verify_registration_response(
+            credential=msg.get("credential"),
+            expected_challenge=pending["challenge"],
+            expected_rp_id=PASSKEY_RP_ID,
+            expected_origin=PASSKEY_ORIGIN,
+            require_user_verification=True,
+        )
+        credential_id = _b64e(verified.credential_id)
+        transports = msg.get("transports") or []
+        if not isinstance(transports, list):
+            transports = []
+        transports = [str(x) for x in transports if str(x) in {
+            "ble", "hybrid", "internal", "nfc", "usb", "cable"
+        }]
+        ldb.add_passkey(
+            credential_id,
+            pending["code"],
+            _b64e(verified.credential_public_key),
+            verified.sign_count,
+            transports,
+        )
+        return await reply(ws, "passkey_result", ok=True, action="registered")
+    except Exception as e:
+        print("[PASSKEY] registration verification failed:", repr(e), flush=True)
+        return await _passkey_error(ws, "verification_failed")
+
+
+async def on_passkey_login_start(ws, ip, msg):
+    if over("fail", ip, 15, 600):
+        return await _passkey_error(ws, "rate_limited")
+    username = ldb.normalize_username(msg.get("username")) or ""
+    row = ldb.get_by_username(username)
+    if not row:
+        record("fail", ip)
+        return await _passkey_error(ws, "bad_credentials")
+    ok, reason = ldb.usable(row)
+    if not ok:
+        return await _passkey_error(ws, reason)
+    credentials = ldb.get_passkeys(row["code"])
+    if not credentials:
+        return await _passkey_error(ws, "no_passkey")
+    try:
+        options = generate_authentication_options(
+            rp_id=PASSKEY_RP_ID,
+            allow_credentials=[
+                PublicKeyCredentialDescriptor(id=_b64d(x["credential_id"]))
+                for x in credentials
+            ],
+            user_verification=UserVerificationRequirement.REQUIRED,
+        )
+        passkey_challenges[ws] = {
+            "purpose": "authenticate",
+            "code": row["code"],
+            "username": username,
+            "challenge": options.challenge,
+            "exp": time.time() + 180,
+        }
+        return await reply(ws, "passkey_login_options", options=options_to_json(options))
+    except Exception as e:
+        print("[PASSKEY] authentication options failed:", repr(e), flush=True)
+        return await _passkey_error(ws, "passkey_unavailable")
+
+
+async def on_passkey_login_finish(ws, ip, msg):
+    pending = passkey_challenges.pop(ws, None)
+    if not pending or pending.get("purpose") != "authenticate" or time.time() > pending["exp"]:
+        return await _passkey_error(ws, "challenge_expired")
+    row = ldb.get_by_username(pending["username"])
+    if not row or row["code"] != pending["code"]:
+        return await _passkey_error(ws, "bad_credentials")
+    try:
+        credential = msg.get("credential") or {}
+        raw_id = credential.get("rawId") or credential.get("id") or ""
+        credential_id = _b64e(_b64d(raw_id))
+        stored = next((x for x in ldb.get_passkeys(pending["code"]) if x["credential_id"] == credential_id), None)
+        if not stored:
+            raise ValueError("unknown credential")
+        verified = verify_authentication_response(
+            credential=credential,
+            expected_challenge=pending["challenge"],
+            expected_rp_id=PASSKEY_RP_ID,
+            expected_origin=PASSKEY_ORIGIN,
+            credential_public_key=_b64d(stored["public_key"]),
+            credential_current_sign_count=int(stored["sign_count"]),
+            require_user_verification=True,
+        )
+        ldb.update_passkey_counter(credential_id, verified.new_sign_count)
+        ok, reason = ldb.usable(row)
+        if not ok:
+            return await _passkey_error(ws, reason)
+        return await start_session(ws, row)
+    except Exception as e:
+        record("fail", ip)
+        auth_fails[pending["code"]].append(time.time())
+        print("[PASSKEY] authentication verification failed:", repr(e), flush=True)
+        return await _passkey_error(ws, "verification_failed")
 
 
 # ----------------------------------------------------------------
