@@ -34,6 +34,7 @@ except Exception:
     pystray = None
 
 APP_VERSION = "1.2.16"
+# v1.2.16 OpenCV DXcam packaging fix
 
 
 # =========================================================
