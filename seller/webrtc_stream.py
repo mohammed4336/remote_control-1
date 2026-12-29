@@ -194,12 +194,14 @@ class DesktopVideoTrack(VideoStreamTrack):
                 frame = self.camera.get_latest_frame()
             except Exception as exc:
                 log.warning("DXcam frame failed, switching to ImageGrab: %s", exc)
+                camera = self.camera
                 try:
-                    self.camera.stop()
+                    camera.stop()
                 except Exception:
                     pass
                 self.camera = None
                 self._dxcam = False
+                del camera
 
         if frame is None:
             from PIL import ImageGrab
@@ -327,12 +329,15 @@ class DesktopVideoTrack(VideoStreamTrack):
         return video
 
     def stop(self):
-        try:
-            if self.camera is not None:
-                self.camera.stop()
-        except Exception:
-            pass
+        camera = self.camera
         self.camera = None
+        self._dxcam = False
+        if camera is not None:
+            try:
+                camera.stop()
+            except Exception as exc:
+                log.debug("DXcam stop cleanup: %s", exc)
+            del camera
         super().stop()
 
 
