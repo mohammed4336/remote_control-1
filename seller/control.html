@@ -480,7 +480,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 #controlScreen.expanded-view.controls-visible .click-row,
 #controlScreen.expanded-view.controls-visible .dock,
 #controlScreen.expanded-view.controls-visible #extraTools,
-#controlScreen.expanded-view.controls-visible #qualityPanel{
+#controlScreen.expanded-view.controls-visible #extraTools{
   opacity:1;
   visibility:visible;
   pointer-events:auto;
@@ -2062,15 +2062,6 @@ $('settingsAutoReconnect').checked=!!controlSettings.autoReconnect;
 $('settingsAutoReconnect').addEventListener('change',e=>{controlSettings.autoReconnect=e.target.checked;saveControlSettings();});
 $('settingsTheme').value=appearance.theme;$('settingsAccent').value=appearance.accent;
 $('settingsAppearanceSave').addEventListener('click',()=>{$('themeChoice').value=$('settingsTheme').value;$('accentChoice').value=$('settingsAccent').value;saveAppearance();showToast('تم حفظ المظهر');});
-$('settingsQuality').value=controlSettings.quality;$('settingsFps').value=String(controlSettings.fps);
-$('settingsApplyScreen').addEventListener('click',()=>{
-  controlSettings.quality=$('settingsQuality').value;controlSettings.fps=Number($('settingsFps').value);
-  const preset={low:{width:640,quality:45},medium:{width:960,quality:65},high:{width:1440,quality:82}}[controlSettings.quality];
-  $('qualityLevel').value=controlSettings.quality;$('fpsLevel').value=String(controlSettings.fps);
-  send({type:'quality',...preset,fps:controlSettings.fps});
-  if(streaming&&rtcPeer){closeWebRTC();send({type:'webrtc_stop'});setTimeout(startWebRTCStream,250);}
-  saveControlSettings();showToast('تم تطبيق إعدادات الشاشة');
-});
 $('settingsVolume').value=controlSettings.volume;
 $('settingsVolumeValue').textContent=controlSettings.volume+'%';
 $('settingsVolume').addEventListener('input',e=>{
