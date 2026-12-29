@@ -20,11 +20,17 @@ MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024
 
 
 def _log(message):
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{stamp}] [UPDATE] {message}"
+    # Agent stdout/stderr are redirected to agent.log; the CMD viewer tails it.
+    try:
+        print(line, flush=True)
+    except Exception:
+        pass
     try:
         path = os.path.join(tempfile.gettempdir(), "remote-control-agent-updater.log")
-        stamp = time.strftime("%Y-%m-%d %H:%M:%S")
         with open(path, "a", encoding="utf-8") as stream:
-            stream.write(f"[{stamp}] {message}\n")
+            stream.write(line + "\n")
     except Exception:
         pass
 
@@ -274,13 +280,20 @@ def check_and_stage(current_version):
         release = json.loads(response.read().decode("utf-8"))
 
     if release.get("draft") or release.get("prerelease"):
+        _log("GitHub latest release is a draft/prerelease; skipping it.")
         return False
 
     latest = str(release.get("tag_name", "")).lstrip("vV")
     current = _version_tuple(current_version)
     remote = _version_tuple(latest)
-    if not current or not remote or remote <= current:
+    if not current or not remote:
+        _log(f"Could not compare versions (installed={current_version}, latest={latest or 'unknown'}).")
         return False
+    if remote <= current:
+        _log(f"No update available. Installed version: {current_version}; latest published version: {latest}.")
+        return False
+
+    _log(f"Update available: {current_version} -> {latest}.")
 
     target = os.path.abspath(sys.executable)
     failed_marker = target + ".update-failed"
@@ -342,6 +355,7 @@ def start_auto_updater(current_version):
         return
 
     def worker():
+        _log(f"Automatic updater started. Installed version: {current_version}; checking GitHub Releases now.")
         while True:
             try:
                 if check_and_stage(current_version):
