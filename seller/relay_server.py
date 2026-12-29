@@ -762,6 +762,18 @@ async def on_passkey_register_finish(ws, ip, msg):
         return await _passkey_error(ws, "verification_failed")
 
 
+async def on_passkey_delete(ws, ip, msg):
+    info = session_of(ws, "authed")
+    if not info:
+        return await _passkey_error(ws, "not_logged_in")
+    try:
+        ldb.delete_passkeys(info[0])
+        return await reply(ws, "passkey_result", ok=True, action="deleted")
+    except Exception as e:
+        print("[PASSKEY] delete failed:", repr(e), flush=True)
+        return await _passkey_error(ws, "passkey_unavailable")
+
+
 async def on_passkey_login_start(ws, ip, msg):
     if over("fail", ip, 15, 600):
         return await _passkey_error(ws, "rate_limited")
