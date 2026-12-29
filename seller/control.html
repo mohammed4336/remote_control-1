@@ -101,6 +101,11 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   text-align:center;
 }
 .field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:6px;}
+.remember-row{display:flex;align-items:center;gap:9px;justify-content:flex-start;color:var(--muted);font-size:12.5px;padding:2px 4px;cursor:pointer}
+.remember-row input{width:17px;height:17px;accent-color:var(--teal);margin:0}
+.password-toggle{position:absolute;left:12px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:5px}
+.password-field{position:relative}
+.password-field input{padding-left:48px}
 .form-stack{width:100%;max-width:320px;display:flex;flex-direction:column;gap:12px;}
 .btn{
   border:none;border-radius:16px;padding:15px 20px;font-family:'Tajawal',sans-serif;
@@ -688,10 +693,12 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <label>اسم المستخدم</label>
         <input id="loginUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-align:center">
       </div>
-      <div class="field glass">
+      <div class="field glass password-field">
         <label>كلمة المرور</label>
         <input id="loginPass" type="password" dir="ltr" autocomplete="current-password" style="text-align:center">
+        <button class="password-toggle" id="toggleLoginPass" type="button" aria-label="إظهار كلمة المرور">إظهار</button>
       </div>
+      <label class="remember-row"><input id="keepSignedIn" type="checkbox" checked> ابقني مسجّل الدخول على هذا الجهاز</label>
       <button class="btn" id="loginBtn">دخول</button>
       <button class="btn ghost" id="goSignupBtn">إنشاء حساب جديد</button>
       <a class="btn ghost" href="https://github.com/mohammed4336/remote_control-1/releases/latest/download/agent.exe" style="display:block;text-decoration:none;text-align:center">⬇ تحميل Agent للويندوز — v1.2.8</a>
@@ -1266,15 +1273,21 @@ const LS_KEY = 'rc_account_v2';
 
 function loadAcc(){
   try{
-    const o = JSON.parse(localStorage.getItem(LS_KEY)||'null');
-    return (o && o.username && o.token) ? o : null;
-  }catch(e){
-    return null;
-  }
+    const persistent = JSON.parse(localStorage.getItem(LS_KEY)||'null');
+    if(persistent && persistent.username && persistent.token) return persistent;
+    const temporary = JSON.parse(sessionStorage.getItem(LS_KEY)||'null');
+    return (temporary && temporary.username && temporary.token) ? temporary : null;
+  }catch(e){ return null; }
 }
 
 function saveAcc(o){
-  try{localStorage.setItem(LS_KEY,JSON.stringify(o));}catch(e){}
+  try{
+    localStorage.removeItem(LS_KEY);
+    sessionStorage.removeItem(LS_KEY);
+    const keep = document.getElementById('keepSignedIn');
+    if(keep && keep.checked) localStorage.setItem(LS_KEY,JSON.stringify(o));
+    else sessionStorage.setItem(LS_KEY,JSON.stringify(o));
+  }catch(e){}
 }
 
 const REASONS = {
@@ -1850,7 +1863,15 @@ document.querySelectorAll('[data-back]').forEach(b=>{
 
 $('goSignupBtn').addEventListener('click',()=>showStep('stepSignup'));
 
-$('loginBtn').addEventListener('click',()=>{
+$('toggleLoginPass').addEventListener('click',()=>{
+  const field=$('loginPass');
+  const visible=field.type==='text';
+  field.type=visible?'password':'text';
+  $('toggleLoginPass').textContent=visible?'إظهار':'إخفاء';
+  $('toggleLoginPass').setAttribute('aria-label',visible?'إظهار كلمة المرور':'إخفاء كلمة المرور');
+});
+
+function submitLogin(){
   const username = $('loginUser').value.trim().toLowerCase();
   const password = $('loginPass').value;
 
@@ -1867,7 +1888,12 @@ $('loginBtn').addEventListener('click',()=>{
     password,
     token:(acc && acc.username===username)?acc.token:''
   });
-});
+}
+
+$('loginBtn').addEventListener('click',submitLogin);
+['loginUser','loginPass'].forEach(id=>$(id).addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();submitLogin();}
+}));
 
 $('sendSignupOtpBtn').addEventListener('click',()=>{
   const contact = $('sContact').value.trim();
@@ -1978,6 +2004,7 @@ $('logoutBtn').addEventListener('click',()=>{
   autoLogin = false;
 
   localStorage.removeItem(LS_KEY);
+  sessionStorage.removeItem(LS_KEY);
   acc = null;
 
   if(ws){
