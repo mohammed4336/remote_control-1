@@ -34,7 +34,7 @@ try:
 except Exception:
     pystray = None
 
-APP_VERSION = "1.2.22"  # Persistent WASAPI capture and smoother buffered playback
+APP_VERSION = "1.2.23"  # Capture and mix all SteelSeries Sonar playback endpoints
 # v1.2.22: keep a persistent WASAPI recorder on a dedicated COM-initialized thread.
 # v1.2.21: use 48 kHz audio and avoid periodic device re-enumeration during playback.
 # v1.2.20: initialize COM for WASAPI enumeration and capture on every worker thread.
@@ -92,8 +92,8 @@ DEFAULT_RELAY = "https://remote-control-by-akira.onrender.com"
 
 streaming = {"on": False}
 audio_streaming = {"on": False}
-# A single dedicated thread keeps the WASAPI recorder alive between audio frames.
-_AUDIO_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="AudioCapture")
+# Dedicated workers capture Sonar endpoints concurrently while keeping WASAPI recorders alive.
+_AUDIO_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=8, thread_name_prefix="AudioCapture")
 _AUDIO_THREAD_STATE = threading.local()
 selected_monitor = {"index": 0}
 stream_settings = {"width": 1920, "quality": 85, "fps": 60}
@@ -680,17 +680,27 @@ def _enumerate_loopback_devices():
         default_speaker = None
         errors.append("default speaker: " + str(exc))
 
-    preferred = [
+    # Sonar splits application audio into separate virtual playback endpoints.
+    # Capture every SteelSeries playback endpoint (Gaming, Chat, Media, Aux, etc.)
+    # so audio routed to any Sonar mixer is included in the phone stream.
+    steelseries = [
         speaker for speaker in speakers
         if "steelseries" in str(getattr(speaker, "name", "")).casefold()
-        and ("gaming" in str(speaker.name).casefold()
-             or "game" in str(speaker.name).casefold())
+        and not any(token in str(speaker.name).casefold()
+                    for token in ("microphone", "mic input", "recording"))
     ]
 
-    # Capture the Windows default playback endpoint first: it is the device
-    # users actually hear. Avoid opening every virtual/unused endpoint, since
-    # waiting for the slowest loopback stream can create gaps in the mix.
-    candidates = ([default_speaker] if default_speaker else []) + preferred + speakers
+    # Keep the Windows default endpoint as an extra source only when it is not
+    # already one of the SteelSeries endpoints.
+    candidates = list(steelseries)
+    if default_speaker is not None:
+        default_name = str(getattr(default_speaker, "name", "")).casefold()
+        if not any(str(getattr(item, "name", "")).casefold() == default_name
+                   for item in candidates):
+            candidates.append(default_speaker)
+    if not candidates:
+        candidates = list(speakers)
+
     devices = []
     seen = set()
 
@@ -711,9 +721,6 @@ def _enumerate_loopback_devices():
             )
             devices.append((loopback, name))
             print("[AUDIO] Loopback selected:", name, flush=True)
-            # One primary endpoint provides continuous playback without mixing
-            # unrelated virtual devices or waiting for their capture callbacks.
-            return devices
         except Exception as exc:
             errors.append(name + ": " + str(exc))
             print("[AUDIO] Loopback unavailable:", name, str(exc)[:160], flush=True)
@@ -753,18 +760,20 @@ def _record_loopback(microphone, sample_rate, frame_samples):
             raise OSError("Windows COM initialization failed: 0x%08X" % unsigned_hr)
         state.com_initialized = True
 
-    recorder = getattr(state, "recorder", None)
-    if recorder is None or getattr(state, "microphone", None) is not microphone:
-        if recorder is not None:
-            try:
-                recorder.__exit__(None, None, None)
-            except Exception:
-                pass
+    # A worker can service more than one endpoint; retain a recorder per endpoint
+    # instead of replacing the previous one on every call.
+    recorders = getattr(state, "recorders", None)
+    if recorders is None:
+        recorders = {}
+        state.recorders = recorders
+
+    device_key = str(getattr(microphone, "id", None) or getattr(microphone, "name", None) or id(microphone))
+    recorder = recorders.get(device_key)
+    if recorder is None:
         recorder = microphone.recorder(samplerate=sample_rate)
         recorder.__enter__()
-        state.microphone = microphone
-        state.recorder = recorder
-        print("[AUDIO] Persistent WASAPI recorder opened", flush=True)
+        recorders[device_key] = recorder
+        print("[AUDIO] Persistent WASAPI recorder opened:", device_key, flush=True)
 
     return recorder.record(numframes=frame_samples)
 
@@ -780,8 +789,8 @@ async def audio_sender(ws):
     frame_samples = 1920  # 40 ms frames at 48 kHz
     last_error = None
 
-    print("[AUDIO] Automatic multi-output audio detection started", flush=True)
-    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms frames; persistent capture", flush=True)
+    print("[AUDIO] Automatic SteelSeries Sonar multi-output detection started", flush=True)
+    print("[AUDIO] Stream format: 48000 Hz, mono, 40 ms frames; concurrent persistent capture", flush=True)
 
     while not ws.closed:
         if not audio_streaming["on"]:
@@ -847,8 +856,11 @@ async def audio_sender(ws):
                     working_devices.append((microphone, name))
 
             if failed_names:
+                # Keep healthy endpoints; a failed Sonar channel is retried by
+                # rediscovery only when every endpoint has failed.
                 devices = working_devices
-                # أعد فحص المخارج بعد مهلة قصيرة بدل إعادة فتح الجهاز الفاشل فورًا.
+                if not devices:
+                    raise RuntimeError("تعذر التقاط الصوت من مخارج SteelSeries Sonar")
 
             if not chunks:
                 if not devices:
