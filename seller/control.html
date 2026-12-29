@@ -40,6 +40,11 @@
 .appearance-option{display:flex;flex-direction:column;gap:7px;min-width:0;color:var(--text);font-size:13px;font-weight:700}
 .appearance-option select{display:block;width:100%;min-height:46px;margin:0;padding:0 12px;border:1px solid var(--panel-b);border-radius:12px;background:var(--bg);color:var(--text);font:500 14px 'Tajawal',sans-serif;outline:none}
 .appearance-option input[type=color]{display:block;width:100%;height:46px;margin:0;padding:5px;border:1px solid var(--panel-b);border-radius:12px;background:var(--bg);cursor:pointer}
+.appearance-option input[type=range]{width:100%;height:7px;margin:12px 0 5px;appearance:none;-webkit-appearance:none;border-radius:99px;background:linear-gradient(to left,var(--teal) 0%,var(--teal) var(--glass-progress,50%),var(--panel-b) var(--glass-progress,50%),var(--panel-b) 100%);direction:rtl;cursor:pointer;outline:none}
+.appearance-option input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:23px;height:23px;border-radius:50%;background:#fff;border:2px solid var(--teal);box-shadow:0 2px 9px rgba(0,0,0,.25)}
+.appearance-option input[type=range]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;background:#fff;border:2px solid var(--teal);box-shadow:0 2px 9px rgba(0,0,0,.25)}
+.glass{background:rgba(255,255,255,calc(.015 + var(--glass-level,50)*.00065));border-color:rgba(255,255,255,calc(.035 + var(--glass-level,50)*.00075));backdrop-filter:blur(calc(5px + var(--glass-level,50)*.22px));-webkit-backdrop-filter:blur(calc(5px + var(--glass-level,50)*.22px))}
+:root[data-theme="light"] .glass{background:rgba(255,255,255,calc(.35 + var(--glass-level,50)*.0045));border-color:rgba(28,43,67,calc(.06 + var(--glass-level,50)*.001));backdrop-filter:blur(calc(5px + var(--glass-level,50)*.22px));-webkit-backdrop-filter:blur(calc(5px + var(--glass-level,50)*.22px))}
 .appearance-help{margin:13px 0 0;color:var(--muted);font-size:12px;line-height:1.8}
 .appearance-save-state{min-height:20px;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.7}
 @media(max-width:380px){.appearance-panel{inset-inline-end:10px;width:calc(100vw - 20px);padding:15px}.appearance-menu{inset-inline-end:10px}}
@@ -779,6 +784,11 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
         <label class="appearance-option" for="accentChoice">اللون الرئيسي
           <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختر اللون الرئيسي للواجهة">
         </label>
+        <label class="appearance-option" for="glassChoice">
+          <span style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span>قوة الثيم الزجاجي</span><b id="glassValue" style="color:var(--teal);font-variant-numeric:tabular-nums">50%</b></span>
+          <input id="glassChoice" type="range" min="0" max="100" step="1" value="50" aria-label="مستوى التأثير الزجاجي">
+          <span style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:500"><span>بدون زجاج</span><span>زجاج قوي</span></span>
+        </label>
       </div>
       <p class="appearance-help">تُحفظ اختياراتك على هذا الجهاز، وتتم مزامنتها مع حسابك بعد تسجيل الدخول.</p>
       <p id="appearanceSaveState" class="appearance-save-state" aria-live="polite"></p>
@@ -1500,7 +1510,7 @@ function send(obj){
   if(ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
 }
 
-const APPEARANCE_DEFAULTS={theme:'system',accent:'#57f0c9'};
+const APPEARANCE_DEFAULTS={theme:'system',accent:'#57f0c9',glass:50};
 const APPEARANCE_KEY='rc_appearance_v1';
 function readLocalAppearance(){try{return JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'{}')||{};}catch(e){return {};}}
 let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
@@ -1509,12 +1519,18 @@ function applyAppearance(prefs){
   const theme=appearance.theme==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):appearance.theme;
   document.documentElement.dataset.theme=theme;
   document.documentElement.style.setProperty('--teal',appearance.accent);
+  const glass=Math.max(0,Math.min(100,Number(appearance.glass ?? 50)));
+  appearance.glass=glass;
+  document.documentElement.style.setProperty('--glass-level',glass);
+  document.documentElement.style.setProperty('--glass-progress',glass+'%');
   if($('themeChoice')) $('themeChoice').value=appearance.theme;
   if($('accentChoice')) $('accentChoice').value=appearance.accent;
+  if($('glassChoice')) $('glassChoice').value=glass;
+  if($('glassValue')) $('glassValue').textContent=glass+'%';
 }
 function requestAppearance(){if(ws&&ws.readyState===1)send({type:'preferences_get'});}
 function saveAppearance(){
-  appearance={theme:$('themeChoice').value,accent:$('accentChoice').value};
+  appearance={theme:$('themeChoice').value,accent:$('accentChoice').value,glass:Number($('glassChoice').value)};
   applyAppearance(appearance);
   try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance));}catch(e){}
   if(ws&&ws.readyState===1&&acc){
@@ -1803,7 +1819,7 @@ function onMessage(ev){
   }else if(t==='preferences_result'){
     if(m.ok){
       const remote=m.preferences||{};
-      if(remote.theme||remote.accent){
+      if(remote.theme||remote.accent||remote.glass!==undefined){
         applyAppearance(remote);
         try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance));}catch(e){}
         $('appearanceSaveState').textContent='تم تحميل مظهر حسابك ومزامنته.';
@@ -2343,6 +2359,16 @@ document.addEventListener('click',e=>{
 });
 $('themeChoice').addEventListener('change',saveAppearance);
 $('accentChoice').addEventListener('change',saveAppearance);
+$('glassChoice').addEventListener('input',()=>{
+  const value=Number($('glassChoice').value);
+  appearance.glass=value;
+  document.documentElement.style.setProperty('--glass-level',value);
+  document.documentElement.style.setProperty('--glass-progress',value+'%');
+  $('glassValue').textContent=value+'%';
+  try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify({...appearance,theme:$('themeChoice').value,accent:$('accentChoice').value}));}catch(e){}
+  clearTimeout(window.__glassSaveTimer);
+  window.__glassSaveTimer=setTimeout(saveAppearance,250);
+});
 if(window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(appearance.theme==='system')applyAppearance(appearance);});
 applyAppearance(appearance);
 $('logoutBtn').addEventListener('click',()=>{
