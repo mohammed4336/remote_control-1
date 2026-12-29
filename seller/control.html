@@ -31,10 +31,18 @@
   --text:#eaeef4;
   --muted:#8a93a6;
 }
-.appearance-menu{position:absolute;top:14px;inset-inline-end:14px;z-index:50;direction:rtl}
-.appearance-toggle{border:1px solid var(--panel-b);background:var(--panel);color:var(--text);border-radius:12px;padding:9px 13px;font:600 13px 'Tajawal',sans-serif;cursor:pointer;backdrop-filter:blur(12px)}
-.appearance-panel{position:absolute;top:46px;inset-inline-end:0;width:min(310px,calc(100vw - 28px));padding:14px;box-shadow:0 14px 38px rgba(0,0,0,.22);backdrop-filter:blur(18px)}
+.appearance-menu{position:absolute;top:14px;inset-inline-end:14px;z-index:100;direction:rtl}
+.appearance-toggle{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--panel-b);background:var(--panel);color:var(--text);border-radius:13px;padding:9px 15px;font:700 13px 'Tajawal',sans-serif;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.appearance-panel{position:fixed;top:calc(env(safe-area-inset-top) + 66px);inset-inline-end:14px;z-index:101;width:min(340px,calc(100vw - 28px));max-height:calc(100dvh - 88px);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:18px;border:1px solid var(--panel-b);border-radius:18px;background:var(--bg2);color:var(--text);text-align:right;box-shadow:0 18px 48px rgba(0,0,0,.32);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
 .appearance-panel[hidden]{display:none!important}
+.appearance-heading{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:900;margin:0 0 15px}
+.appearance-options{display:grid;grid-template-columns:1fr;gap:14px}
+.appearance-option{display:flex;flex-direction:column;gap:7px;min-width:0;color:var(--text);font-size:13px;font-weight:700}
+.appearance-option select{display:block;width:100%;min-height:46px;margin:0;padding:0 12px;border:1px solid var(--panel-b);border-radius:12px;background:var(--bg);color:var(--text);font:500 14px 'Tajawal',sans-serif;outline:none}
+.appearance-option input[type=color]{display:block;width:100%;height:46px;margin:0;padding:5px;border:1px solid var(--panel-b);border-radius:12px;background:var(--bg);cursor:pointer}
+.appearance-help{margin:13px 0 0;color:var(--muted);font-size:12px;line-height:1.8}
+.appearance-save-state{min-height:20px;margin-top:8px;color:var(--muted);font-size:12px;line-height:1.7}
+@media(max-width:380px){.appearance-panel{inset-inline-end:10px;width:calc(100vw - 20px);padding:15px}.appearance-menu{inset-inline-end:10px}}
 :root[data-theme="light"]{--bg:#f3f6fb;--bg2:#fff;--panel:rgba(255,255,255,.82);--panel-b:rgba(28,43,67,.13);--text:#172033;--muted:#68758b}
 :root[data-theme="light"] body{background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--teal) 12%,transparent),transparent 60%),var(--bg)}
 :root[data-theme="light"] .glass{box-shadow:0 8px 28px rgba(24,39,65,.06)}
@@ -726,22 +734,24 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
 <!-- شاشة الاتصال -->
 <div id="connectScreen">
   <div class="appearance-menu" id="appearanceMenu">
-    <button type="button" id="appearanceToggle" class="appearance-toggle" aria-expanded="false" aria-controls="appearanceSettings">⚙ المظهر</button>
-    <div class="field glass appearance-panel" id="appearanceSettings" hidden>
-      <label style="font-weight:700;font-size:14px">🎨 المظهر والألوان</label>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
-        <label style="flex:1;min-width:130px">نمط العرض
-          <select id="themeChoice" style="width:100%;margin-top:5px;padding:10px;border-radius:10px;background:var(--bg2);color:var(--text);border:1px solid var(--panel-b)">
-            <option value="system">حسب إعدادات الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option>
+    <button type="button" id="appearanceToggle" class="appearance-toggle" aria-expanded="false" aria-controls="appearanceSettings"><span aria-hidden="true">⚙</span><span>إعدادات المظهر</span></button>
+    <section class="appearance-panel" id="appearanceSettings" aria-label="إعدادات المظهر" hidden>
+      <h2 class="appearance-heading"><span aria-hidden="true">🎨</span> تخصيص المظهر</h2>
+      <div class="appearance-options">
+        <label class="appearance-option" for="themeChoice">وضع العرض
+          <select id="themeChoice">
+            <option value="system">تلقائي — حسب الجهاز</option>
+            <option value="dark">الوضع الداكن</option>
+            <option value="light">الوضع الفاتح</option>
           </select>
         </label>
-        <label style="flex:1;min-width:130px">اللون الرئيسي
-          <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختيار لون الواجهة" style="display:block;width:100%;height:42px;margin-top:5px;padding:4px;border-radius:10px;background:var(--bg2);border:1px solid var(--panel-b);cursor:pointer">
+        <label class="appearance-option" for="accentChoice">اللون الرئيسي
+          <input id="accentChoice" type="color" value="#57f0c9" aria-label="اختر اللون الرئيسي للواجهة">
         </label>
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:8px">يُحفظ اختيارك على هذا الجهاز، وتتم مزامنته مع حسابك بعد تسجيل الدخول.</div>
-      <div id="appearanceSaveState" style="font-size:11px;color:var(--muted);margin-top:5px" aria-live="polite"></div>
-    </div>
+      <p class="appearance-help">تُحفظ اختياراتك على هذا الجهاز، وتتم مزامنتها مع حسابك بعد تسجيل الدخول.</p>
+      <p id="appearanceSaveState" class="appearance-save-state" aria-live="polite"></p>
+    </section>
   </div>
   <div class="logo-ring"><div class="logo-dot"></div></div>
   <button class="btn ghost" id="installBtn" style="display:none;">📲 ثبّت التطبيق على جوالك</button>
