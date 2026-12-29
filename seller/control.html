@@ -1581,6 +1581,15 @@ const APPEARANCE_DEFAULTS={theme:'system',accent:'#57f0c9',glass:50};
 const APPEARANCE_KEY='rc_appearance_v1';
 function readLocalAppearance(){try{return JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'{}')||{};}catch(e){return {};}}
 let appearance={...APPEARANCE_DEFAULTS,...readLocalAppearance()};
+function setGlassEffect(sliderValue){
+  const glass=100-Math.max(0,Math.min(100,Number(sliderValue)));
+  document.documentElement.style.setProperty('--glass-level',glass);
+  document.documentElement.style.setProperty('--glass-alpha',(0.18+glass*0.0016).toFixed(4));
+  document.documentElement.style.setProperty('--glass-border-alpha',(0.12+glass*0.0012).toFixed(4));
+  document.documentElement.style.setProperty('--glass-blur',(12+glass*0.24)+'px');
+  document.documentElement.style.setProperty('--glass-light-alpha',(0.78+glass*0.0016).toFixed(4));
+  document.documentElement.style.setProperty('--glass-light-border-alpha',(0.09+glass*0.0012).toFixed(4));
+}
 function applyAppearance(prefs){
   appearance={...APPEARANCE_DEFAULTS,...(prefs||{})};
   const theme=appearance.theme==='system'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):appearance.theme;
@@ -1588,13 +1597,8 @@ function applyAppearance(prefs){
   document.documentElement.style.setProperty('--teal',appearance.accent);
   const glass=Math.max(0,Math.min(100,Number(appearance.glass ?? 50)));
   appearance.glass=glass;
-  document.documentElement.style.setProperty('--glass-level',glass);
+  setGlassEffect(glass);
   document.documentElement.style.setProperty('--glass-progress',glass+'%');
-  document.documentElement.style.setProperty('--glass-alpha',(0.18+glass*0.0016).toFixed(4));
-  document.documentElement.style.setProperty('--glass-border-alpha',(0.12+glass*0.0012).toFixed(4));
-  document.documentElement.style.setProperty('--glass-blur',(12+glass*0.24)+'px');
-  document.documentElement.style.setProperty('--glass-light-alpha',(0.78+glass*0.0016).toFixed(4));
-  document.documentElement.style.setProperty('--glass-light-border-alpha',(0.09+glass*0.0012).toFixed(4));
   if($('themeChoice')) $('themeChoice').value=appearance.theme;
   if($('accentChoice')) $('accentChoice').value=appearance.accent;
   if($('glassChoice')) $('glassChoice').value=glass;
@@ -2451,7 +2455,7 @@ $('accentChoice').addEventListener('change',saveAppearance);
 $('glassChoice').addEventListener('input',()=>{
   const value=Number($('glassChoice').value);
   appearance.glass=value;
-  document.documentElement.style.setProperty('--glass-level',value);
+  setGlassEffect(value);
   document.documentElement.style.setProperty('--glass-progress',value+'%');
   $('glassValue').textContent=value+'%';
   try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify({...appearance,theme:$('themeChoice').value,accent:$('accentChoice').value}));}catch(e){}
