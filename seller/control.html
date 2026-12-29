@@ -726,6 +726,36 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
   #extraTools #netStats{grid-column:1 / -1;}
 }
 
+
+/* نافذة الإعدادات */
+.settings-overlay{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(2,5,10,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.settings-overlay.show{display:flex}
+.settings-dialog{width:min(720px,100%);max-height:min(88dvh,850px);display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:var(--bg2);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.settings-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid var(--panel-b)}
+.settings-header h2{margin:0;font-size:20px;font-weight:900}.settings-header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.settings-tabs{display:flex;gap:7px;padding:12px 16px;overflow-x:auto;border-bottom:1px solid var(--panel-b);scrollbar-width:thin}
+.settings-tab{flex:0 0 auto;border:1px solid var(--panel-b);background:var(--panel);color:var(--muted);border-radius:11px;padding:9px 13px;font:700 12px 'Tajawal',sans-serif;cursor:pointer}
+.settings-tab.active{background:color-mix(in srgb,var(--teal) 15%,var(--panel));border-color:color-mix(in srgb,var(--teal) 45%,var(--panel-b));color:var(--teal)}
+.settings-content{padding:18px 20px;overflow-y:auto;min-height:180px}
+.settings-page{display:none;flex-direction:column;gap:13px}.settings-page.active{display:flex}
+.settings-page h3{margin:0 0 4px;font-size:16px;font-weight:900}
+.settings-switch,.settings-info-row,.settings-metric{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 14px;border:1px solid var(--panel-b);border-radius:14px;background:var(--panel)}
+.settings-switch span{display:flex;flex-direction:column;gap:4px}.settings-switch b,.settings-info-row b,.settings-metric b{font-size:13px}.settings-switch small{color:var(--muted);font-size:11px;line-height:1.7}
+.settings-switch input{width:20px;height:20px;accent-color:var(--teal);flex:0 0 auto}
+.settings-field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:700}
+.settings-field select,.settings-field input:not([type=color]){width:100%;min-height:44px;border:1px solid var(--panel-b);border-radius:12px;background:var(--bg);color:var(--text);padding:9px 12px;font:500 13px 'Tajawal',sans-serif}
+.settings-field input[type=color]{width:100%;height:44px;border:1px solid var(--panel-b);border-radius:12px;background:var(--bg);padding:4px}
+.settings-field output{color:var(--teal);font-size:12px}
+.settings-note{padding:12px 14px;border-radius:12px;background:var(--panel);color:var(--muted);font-size:11.5px;line-height:1.9}
+.settings-action{display:flex;align-items:center;justify-content:center;min-height:43px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--teal) 35%,var(--panel-b));border-radius:12px;background:color-mix(in srgb,var(--teal) 12%,var(--panel));color:var(--teal);font:700 13px 'Tajawal',sans-serif;cursor:pointer;text-decoration:none}
+.settings-action.compact{min-width:88px;min-height:38px}
+.settings-link{width:100%}
+.settings-info-row span,.settings-metric span{color:var(--muted);font-size:12px}
+.settings-metric{align-items:flex-start;flex-direction:column;gap:8px}
+.settings-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-top:1px solid var(--panel-b);color:var(--muted);font-size:11px}
+:root[data-theme="light"] .settings-overlay{background:rgba(20,30,45,.42)}
+@media(max-width:520px){.settings-overlay{padding:0;align-items:flex-end}.settings-dialog{max-height:94dvh;border-radius:22px 22px 0 0}.settings-header{padding:15px}.settings-content{padding:15px}.settings-tabs{padding:10px}.settings-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
+
 </style>
 </head>
 
@@ -873,6 +903,7 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
       <option value="">جاري تحميل الشاشات</option>
     </select>
 
+    <button class="icon-btn" id="settingsOpenBtn" type="button" title="الإعدادات" aria-label="الإعدادات">⚙️</button>
     <button class="icon-btn fullscreen-btn" id="fullscreenBtn" type="button" aria-label="ملء الشاشة" title="ملء الشاشة">⛶</button>
     <button class="icon-btn" id="disconnectBtn" title="قطع الاتصال">⏻</button>
   </div>
@@ -976,6 +1007,80 @@ p.sub{color:var(--muted);font-size:13.5px;margin:0;line-height:1.9;}
     </div>
     <button class="btn ghost" id="powerClose">إغلاق</button>
   </div>
+</div>
+
+
+<div class="settings-overlay" id="settingsOverlay" aria-hidden="true">
+  <section class="settings-dialog glass" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <header class="settings-header">
+      <div><h2 id="settingsTitle">الإعدادات</h2><p>خصص تجربة التحكم عن بعد</p></div>
+      <button class="icon-btn" id="settingsCloseBtn" type="button" aria-label="إغلاق">✕</button>
+    </header>
+    <nav class="settings-tabs" aria-label="أقسام الإعدادات">
+      <button type="button" class="settings-tab active" data-settings-tab="general">عام</button>
+      <button type="button" class="settings-tab" data-settings-tab="appearance">المظهر</button>
+      <button type="button" class="settings-tab" data-settings-tab="screen">الشاشة</button>
+      <button type="button" class="settings-tab" data-settings-tab="audio">الصوت</button>
+      <button type="button" class="settings-tab" data-settings-tab="connection">الاتصال</button>
+      <button type="button" class="settings-tab" data-settings-tab="security">الأمان</button>
+      <button type="button" class="settings-tab" data-settings-tab="agent">الوكيل</button>
+      <button type="button" class="settings-tab" data-settings-tab="diagnostics">التشخيص</button>
+    </nav>
+    <div class="settings-content">
+      <section class="settings-page active" data-settings-page="general">
+        <h3>الإعدادات العامة</h3>
+        <label class="settings-switch"><span><b>حفظ تسجيل الدخول</b><small>استخدم خيار تذكرني في صفحة الدخول لحفظ الجلسة على هذا الجهاز.</small></span><input id="settingsRemember" type="checkbox"></label>
+        <label class="settings-switch"><span><b>إعادة الاتصال تلقائيًا</b><small>حاول استعادة الجلسة عند انقطاع الاتصال بالشبكة.</small></span><input id="settingsAutoReconnect" type="checkbox"></label>
+        <div class="settings-note">تشغيل الوكيل مع بدء Windows والعمل في الخلفية يتم ضبطهما من تطبيق الوكيل على الكمبيوتر، وليس من صفحة الويب.</div>
+      </section>
+      <section class="settings-page" data-settings-page="appearance">
+        <h3>المظهر والتخصيص</h3>
+        <label class="settings-field">وضع العرض<select id="settingsTheme"><option value="system">تلقائي حسب الجهاز</option><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
+        <label class="settings-field">اللون الرئيسي<input id="settingsAccent" type="color" value="#57f0c9"></label>
+        <button type="button" class="settings-action" id="settingsAppearanceSave">حفظ المظهر</button>
+      </section>
+      <section class="settings-page" data-settings-page="screen">
+        <h3>الشاشة والأداء</h3>
+        <label class="settings-field">جودة الصورة<select id="settingsQuality"><option value="low">اقتصادي — 640px</option><option value="medium">متوازن — 960px</option><option value="high">عالٍ — 1440px</option></select></label>
+        <label class="settings-field">معدل الإطارات المستهدف<select id="settingsFps"><option value="10">10 FPS</option><option value="20">20 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+        <div class="settings-note">معدل الإطارات الفعلي يعتمد على أداء الكمبيوتر والشبكة؛ ستجده في قسم التشخيص.</div>
+        <button type="button" class="settings-action" id="settingsApplyScreen">تطبيق إعدادات الشاشة</button>
+      </section>
+      <section class="settings-page" data-settings-page="audio">
+        <h3>الصوت</h3>
+        <label class="settings-field">مستوى صوت البث <output id="settingsVolumeValue">100%</output><input id="settingsVolume" type="range" min="0" max="100" value="100"></label>
+        <button type="button" class="settings-action" id="settingsAudioToggle">تشغيل صوت الكمبيوتر</button>
+        <div class="settings-note">اختيار جهاز الإخراج يتم من إعدادات الصوت في جهازك. مستوى الصوت هنا يتحكم بصوت البث داخل المتصفح فقط.</div>
+      </section>
+      <section class="settings-page" data-settings-page="connection">
+        <h3>الاتصال والشبكة</h3>
+        <div class="settings-info-row"><span>حالة الاتصال</span><b id="settingsConnectionState">—</b></div>
+        <div class="settings-info-row"><span>الشاشة المحددة</span><b id="settingsMonitorState">—</b></div>
+        <div class="settings-note">إعادة الاتصال التلقائي يمكن تشغيلها أو إيقافها من قسم عام. يعاد قياس Ping وسرعة البث أثناء اتصال WebRTC.</div>
+      </section>
+      <section class="settings-page" data-settings-page="security">
+        <h3>الأمان والخصوصية</h3>
+        <button type="button" class="settings-action" id="settingsPasskeyBtn">🫆 تفعيل البصمة أو مفتاح المرور</button>
+        <div class="settings-info-row"><span>الحساب</span><b id="settingsAccountName">—</b></div>
+        <div class="settings-note">مفتاح المرور يستخدم قفل جهازك مثل Windows Hello أو البصمة أو Face ID. إدارة الأجهزة الأخرى وتسجيل الخروج منها غير متاحة حاليًا من هذه الصفحة.</div>
+      </section>
+      <section class="settings-page" data-settings-page="agent">
+        <h3>الوكيل Agent</h3>
+        <div class="settings-info-row"><span>إصدار الوكيل</span><b>يعرض داخل تطبيق الكمبيوتر</b></div>
+        <a class="settings-action settings-link" href="https://github.com/mohammed4336/remote_control-1/releases/latest" target="_blank" rel="noopener">التحقق من آخر إصدار وتنزيله</a>
+        <a class="settings-action settings-link" href="https://github.com/mohammed4336/remote_control-1/actions" target="_blank" rel="noopener">سجل بناء الإصدارات</a>
+        <div class="settings-note">التحديث التلقائي وسجل الأخطاء وخيارات بدء التشغيل تعتمد على نسخة الوكيل المثبتة على الكمبيوتر.</div>
+      </section>
+      <section class="settings-page" data-settings-page="diagnostics">
+        <h3>تشخيص الاتصال والأداء</h3>
+        <div class="settings-metric"><span>معدل الإطارات / السرعة / Ping</span><b id="settingsLiveStats">الاتصال: —</b></div>
+        <div class="settings-info-row"><span>حالة WebRTC</span><b id="settingsRtcState">—</b></div>
+        <div class="settings-info-row"><span>عدد الشاشات المكتشفة</span><b id="settingsMonitorCount">—</b></div>
+        <button type="button" class="settings-action" id="settingsRefreshDiagnostics">تحديث التشخيص</button>
+      </section>
+    </div>
+    <footer class="settings-footer"><span id="settingsSaveStatus">تحفظ التفضيلات على هذا الجهاز تلقائيًا.</span><button type="button" class="settings-action compact" id="settingsDoneBtn">تم</button></footer>
+  </section>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1643,7 +1748,7 @@ function onClose(sock){
   if(authed){
     authed = false;
 
-    if(acc && acc.token){
+    if(acc && acc.token && controlSettings.autoReconnect){
       showToast('انقطع الاتصال، جاري إعادة الاتصال…');
       tryResume();
     }else{
@@ -1934,6 +2039,61 @@ function onMessage(ev){
     }
   }
 }
+
+
+/* تفضيلات لوحة التحكم */
+const SETTINGS_KEY='rc_control_settings_v1';
+const SETTINGS_DEFAULTS={autoReconnect:true,quality:'medium',fps:30,volume:100};
+function readControlSettings(){try{return {...SETTINGS_DEFAULTS,...(JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')||{})};}catch(e){return {...SETTINGS_DEFAULTS};}}
+let controlSettings=readControlSettings();
+function saveControlSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(controlSettings));}catch(e){}$('settingsSaveStatus').textContent='تم حفظ الإعدادات على هذا الجهاز.';}
+function updateSettingsDiagnostics(){
+  const stats=$('netStats')?.textContent||'الاتصال: —';
+  $('settingsLiveStats').textContent=stats;
+  $('settingsRtcState').textContent=rtcPeer?rtcPeer.connectionState:'غير متصل';
+  $('settingsMonitorCount').textContent=String(monitorsList.length);
+  $('settingsMonitorState').textContent=monitorSelect.selectedOptions?.[0]?.textContent||'—';
+  $('settingsConnectionState').textContent=authed?'متصل بالحساب':'غير متصل';
+  $('settingsAccountName').textContent=acc?.username||'—';
+}
+function openSettings(tab='general'){
+  $('settingsOverlay').classList.add('show');$('settingsOverlay').setAttribute('aria-hidden','false');
+  document.querySelectorAll('.settings-tab').forEach(b=>b.classList.toggle('active',b.dataset.settingsTab===tab));
+  document.querySelectorAll('.settings-page').forEach(p=>p.classList.toggle('active',p.dataset.settingsPage===tab));
+  updateSettingsDiagnostics();
+}
+function closeSettings(){$('settingsOverlay').classList.remove('show');$('settingsOverlay').setAttribute('aria-hidden','true');}
+$('settingsOpenBtn').addEventListener('click',()=>openSettings());
+$('settingsCloseBtn').addEventListener('click',closeSettings);
+$('settingsDoneBtn').addEventListener('click',closeSettings);
+$('settingsOverlay').addEventListener('click',e=>{if(e.target===$('settingsOverlay'))closeSettings();});
+document.querySelectorAll('.settings-tab').forEach(b=>b.addEventListener('click',()=>openSettings(b.dataset.settingsTab)));
+$('settingsRemember').checked=!!$('keepSignedIn')?.checked;
+$('settingsRemember').addEventListener('change',e=>{if($('keepSignedIn'))$('keepSignedIn').checked=e.target.checked;saveControlSettings();});
+$('settingsAutoReconnect').checked=!!controlSettings.autoReconnect;
+$('settingsAutoReconnect').addEventListener('change',e=>{controlSettings.autoReconnect=e.target.checked;saveControlSettings();});
+$('settingsTheme').value=appearance.theme;$('settingsAccent').value=appearance.accent;
+$('settingsAppearanceSave').addEventListener('click',()=>{$('themeChoice').value=$('settingsTheme').value;$('accentChoice').value=$('settingsAccent').value;saveAppearance();showToast('تم حفظ المظهر');});
+$('settingsQuality').value=controlSettings.quality;$('settingsFps').value=String(controlSettings.fps);
+$('settingsApplyScreen').addEventListener('click',()=>{
+  controlSettings.quality=$('settingsQuality').value;controlSettings.fps=Number($('settingsFps').value);
+  const preset={low:{width:640,quality:45},medium:{width:960,quality:65},high:{width:1440,quality:82}}[controlSettings.quality];
+  $('qualityLevel').value=controlSettings.quality;$('fpsLevel').value=String(controlSettings.fps);
+  send({type:'quality',...preset,fps:controlSettings.fps});
+  if(streaming&&rtcPeer){closeWebRTC();send({type:'webrtc_stop'});setTimeout(startWebRTCStream,250);}
+  saveControlSettings();showToast('تم تطبيق إعدادات الشاشة');
+});
+$('settingsVolume').value=controlSettings.volume;
+$('settingsVolumeValue').textContent=controlSettings.volume+'%';
+$('settingsVolume').addEventListener('input',e=>{
+  controlSettings.volume=Number(e.target.value);$('settingsVolumeValue').textContent=controlSettings.volume+'%';
+  if(audioGainNode&&audioContext)audioGainNode.gain.setTargetAtTime(controlSettings.volume/100,audioContext.currentTime,.025);
+  saveControlSettings();
+});
+$('settingsAudioToggle').addEventListener('click',async()=>{if(audioEnabled){stopAudio();}else{await startAudio();} $('settingsAudioToggle').textContent=audioEnabled?'إيقاف صوت الكمبيوتر':'تشغيل صوت الكمبيوتر';});
+$('settingsPasskeyBtn').addEventListener('click',()=>{closeSettings();if($('passkeySetupBtn'))$('passkeySetupBtn').click();else showToast('ميزة مفتاح المرور غير متاحة في هذه الصفحة');});
+$('settingsRefreshDiagnostics').addEventListener('click',()=>{updateSettingsDiagnostics();if(authed)send({type:'pc_status'});});
+setInterval(()=>{if($('settingsOverlay').classList.contains('show'))updateSettingsDiagnostics();},1000);
 
 // أدوات إضافية: جودة البث، اللقطة، الحافظة، وتسجيل البث.
 const qualityBtn = document.getElementById('qualityBtn');
@@ -2478,6 +2638,7 @@ document.querySelectorAll('.hold-btn').forEach(btn=>{
 /* استقبال صوت الكمبيوتر مباشرة */
 let audioEnabled = false;
 let audioContext = null;
+let audioGainNode = null;
 let nextAudioTime = 0;
 let audioSources = new Set();
 
@@ -2494,6 +2655,7 @@ async function startAudio(){
       audioContext = new AudioCtx();
     }
 
+    if(!audioGainNode){audioGainNode=audioContext.createGain();audioGainNode.gain.value=controlSettings.volume/100;audioGainNode.connect(audioContext.destination);}
     await audioContext.resume();
 
     audioEnabled = true;
@@ -2565,7 +2727,8 @@ function playAudioFrame(msg){
 
     const source = audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(audioContext.destination);
+    if(!audioGainNode){audioGainNode=audioContext.createGain();audioGainNode.gain.value=controlSettings.volume/100;audioGainNode.connect(audioContext.destination);}
+    source.connect(audioGainNode);
 
     const now = audioContext.currentTime;
 
@@ -2598,6 +2761,7 @@ $('audioToggleBtn').addEventListener('click',async()=>{
   }else{
     await startAudio();
   }
+  if($('settingsAudioToggle'))$('settingsAudioToggle').textContent=audioEnabled?'إيقاف صوت الكمبيوتر':'تشغيل صوت الكمبيوتر';
 });
 </script>
 </body>
