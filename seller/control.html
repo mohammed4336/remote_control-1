@@ -32,6 +32,7 @@
   --muted:#8a93a6;
 }
 .appearance-menu{position:absolute;top:14px;inset-inline-end:14px;z-index:100;direction:rtl}
+@media(max-width:600px){.appearance-menu{position:fixed;top:calc(env(safe-area-inset-top) + 62px);inset-inline-end:14px}.appearance-panel{top:calc(env(safe-area-inset-top) + 112px)}}
 .appearance-toggle{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--panel-b);background:var(--panel);color:var(--text);border-radius:13px;padding:9px 15px;font:700 13px 'Tajawal',sans-serif;cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .appearance-panel{position:fixed;top:calc(env(safe-area-inset-top) + 66px);inset-inline-end:14px;z-index:101;width:min(340px,calc(100vw - 28px));max-height:calc(100dvh - 88px);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:18px;border:1px solid var(--panel-b);border-radius:18px;background:var(--bg2);color:var(--text);text-align:right;box-shadow:0 18px 48px rgba(0,0,0,.32);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
 .appearance-panel[hidden]{display:none!important}
