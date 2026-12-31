@@ -1553,7 +1553,7 @@ textarea::placeholder,
 
 
   <div class="appearance-menu" id="appearanceMenu">
-    
+    <button type="button" id="loginSettingsOpenBtn" class="appearance-toggle" title="الإعدادات" aria-label="فتح الإعدادات">⚙️</button>
     <button type="button" id="appearanceToggle" hidden aria-expanded="false" aria-controls="appearanceSettings">إعدادات المظهر</button>
     <section class="appearance-panel" id="appearanceSettings" aria-label="إعدادات المظهر" hidden>
       <h2 class="appearance-heading"><span aria-hidden="true">🎨</span> تخصيص المظهر</h2>
@@ -2889,6 +2889,7 @@ function openSettings(tab='general'){
 }
 function closeSettings(){$('settingsOverlay').classList.remove('show');$('settingsOverlay').setAttribute('aria-hidden','true');}
 $('settingsOpenBtn').addEventListener('click',()=>openSettings());
+$('loginSettingsOpenBtn').addEventListener('click',()=>openSettings());
 $('settingsCloseBtn').addEventListener('click',closeSettings);
 $('settingsDoneBtn').addEventListener('click',closeSettings);
 $('settingsOverlay').addEventListener('click',e=>{if(e.target===$('settingsOverlay'))closeSettings();});
