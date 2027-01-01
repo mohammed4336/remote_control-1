@@ -2488,6 +2488,7 @@ function backToLogin(info){
   setExpandedView(false);
   controlScreen.style.display = 'none';
   connectScreen.style.display = 'flex';
+  $('appearanceMenu').style.display = '';
   $('loginUser').value = acc?acc.username:$('loginUser').value;
   $('loginPass').value = '';
   showStep('stepLogin');
@@ -2520,6 +2521,7 @@ function leaveControl(){
   setExpandedView(false);
   controlScreen.style.display = 'none';
   connectScreen.style.display = 'flex';
+  $('appearanceMenu').style.display = '';
   keepAwake(false);
   resetScreenView();
 }
@@ -2735,6 +2737,7 @@ function onMessage(ev){
 
       connectScreen.style.display = 'none';
       controlScreen.style.display = 'flex';
+      $('appearanceMenu').style.display = 'none';
 
       setErr('');
       streaming = true;
